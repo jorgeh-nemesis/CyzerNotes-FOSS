@@ -140,7 +140,8 @@ on-device.
 Developed and maintained by **Cyzer**.
 
 * Website: [cyzer.com.br](https://cyzer.com.br)
+* Source / Issues: [GitHub Repository](https://github.com/jorgeh-nemesis/CyzerNotes-FOSS)
 
 ## License
 
-Mozilla Public License 2.0 (MPL-2.0).
+Mozilla Public License 2.0 (MPL-2.0), see `LICENSE` for details.
