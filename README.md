@@ -135,6 +135,14 @@ Host-side tests currently cover dashboard selection state (toggle, pruning stale
 Backup export/import, the wrong-passphrase path and the file-picker flow were additionally verified
 on-device.
 
+## Icons
+
+The **Cyzer Suite Icons** source SVGs for this app live in
+[`assets/cyzer-suite-icons/`](assets/cyzer-suite-icons/):
+
+* `cyzer-notes-dark.svg` — dark variant used by the launcher icons
+* `cyzer-notes-transparent.svg` — transparent-background variant
+
 ## Maintainer
 
 Developed and maintained by **Cyzer**.
