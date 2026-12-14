@@ -1,0 +1,178 @@
+package com.cyzer.cyzernotes.ui.theme
+
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/**
+ * Cyzer Notes' "obsidian" variant of the suite palette.
+ *
+ * Same API and accent as Cyzer Pass / Cyzer Gen ([CyzerColors.Accent] is
+ * identical), but the neutral ramp sits ~8 points darker so notes breathe on a
+ * rich near-black canvas without falling back to harsh pure black.
+ *
+ * Keep hex literals here and nowhere else — screens reference these tokens.
+ */
+object CyzerColors {
+    val Background       = Color(0xFF0A0A0C) // deep obsidian canvas
+    val Surface          = Color(0xFF121215) // editor canvas, sheets
+    val SurfaceElevated  = Color(0xFF19191D) // note cards, settings groups, badges
+    val SurfaceHighlight = Color(0xFF222227) // pressed states, active chips
+    val Outline          = Color(0xFF2B2B31) // subtle 1dp card borders
+    val OutlineStrong    = Color(0xFF5A5A64) // form-control boundaries (non-text contrast)
+
+    val Accent           = Color(0xFF2EFC54) // suite parity with Pass / Gen
+    val AccentSoft       = Color(0x1F2EFC54) // radial glow, selected card wash
+    val AccentBorder     = Color(0x502EFC54)
+
+    val TextPrimary      = Color(0xFFF5F5F7) // soft white, avoids OLED halation
+    val TextSecondary    = Color(0xFFB4B4BE)
+    val TextMuted        = Color(0xFF8E8E98)
+
+    val Warning          = Color(0xFFFFC857)
+    val WarningSoft      = Color(0x1AFFC857)
+    val Danger           = Color(0xFFFF6B6B)
+}
+
+/** Shared shape language: soft, rounded M3 surfaces (Pass/Gen parity). */
+val CyzerNotesShapes = Shapes(
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(20.dp)
+)
+
+private val ObsidianColorScheme = darkColorScheme(
+    primary            = CyzerColors.Accent,
+    onPrimary          = Color.Black,
+    primaryContainer   = CyzerColors.SurfaceHighlight,
+    onPrimaryContainer = CyzerColors.TextPrimary,
+    secondary          = CyzerColors.TextSecondary,
+    onSecondary        = Color.Black,
+    background         = CyzerColors.Background,
+    onBackground       = CyzerColors.TextPrimary,
+    surface            = CyzerColors.Surface,
+    onSurface          = CyzerColors.TextPrimary,
+    surfaceVariant     = CyzerColors.SurfaceHighlight,
+    onSurfaceVariant   = CyzerColors.TextSecondary,
+    outline            = CyzerColors.Outline,
+    outlineVariant     = CyzerColors.SurfaceHighlight,
+    tertiary           = CyzerColors.Warning,
+    onTertiary         = Color.Black,
+    error              = CyzerColors.Danger,
+    onError            = Color.Black
+)
+
+/**
+ * Sans-serif carries headings and body copy; monospace is reserved for the
+ * wordmark, counters, and credential-like metadata so the app keeps its
+ * "noir" character without feeling like a terminal.
+ */
+val NoirTypography = Typography(
+    headlineMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Bold,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        letterSpacing = (-0.3).sp,
+        color = CyzerColors.TextPrimary
+    ),
+    headlineSmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 17.sp,
+        lineHeight = 22.sp,
+        letterSpacing = 0.sp,
+        color = CyzerColors.TextPrimary
+    ),
+    titleMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.1.sp,
+        color = CyzerColors.TextPrimary
+    ),
+    bodyLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        color = CyzerColors.TextPrimary
+    ),
+    bodyMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        color = CyzerColors.TextPrimary
+    ),
+    bodySmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 17.sp,
+        color = CyzerColors.TextSecondary
+    ),
+    labelLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Medium,
+        fontSize = 13.sp,
+        letterSpacing = 0.1.sp
+    ),
+    labelMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        letterSpacing = 0.2.sp
+    ),
+    labelSmall = TextStyle(
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        letterSpacing = 0.6.sp,
+        color = CyzerColors.TextSecondary
+    )
+)
+
+@Composable
+fun CyzerNotesTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = ObsidianColorScheme,
+        typography = NoirTypography,
+        shapes = CyzerNotesShapes
+    ) {
+        Surface(color = CyzerColors.Background) {
+            content()
+        }
+    }
+}
+
+// ── Legacy aliases ───────────────────────────────────────────────────────────
+// Screens still importing the old flat tokens resolve to the new palette so the
+// migration can proceed screen by screen without breaking the build.
+
+val BlackCanvas: Color get() = CyzerColors.Background
+val GraphiteContainer: Color get() = CyzerColors.SurfaceElevated
+val DialogBorder: Color get() = CyzerColors.Outline
+val SettingsCardFill: Color get() = CyzerColors.SurfaceElevated
+val StructuralDivider: Color get() = CyzerColors.Outline
+val CardBorderAccent: Color get() = CyzerColors.Outline
+val AccentGreen: Color get() = CyzerColors.Accent
+
+val TextPrimary: Color get() = CyzerColors.TextPrimary
+val TextDescription: Color get() = CyzerColors.TextMuted
+val SecureRed: Color get() = CyzerColors.Danger
+
+val PriorityHighFill: Color get() = CyzerColors.Danger
+val PriorityMediumFill: Color get() = CyzerColors.Warning
+val PriorityLowFill: Color get() = CyzerColors.Accent

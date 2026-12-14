@@ -1,0 +1,37 @@
+package com.cyzer.cyzernotes
+
+import android.app.Activity
+import android.app.Application
+import android.os.Bundle
+import android.view.WindowManager
+import com.cyzer.cyzernotes.data.db.DbKeyProvider
+import com.cyzer.cyzernotes.data.security.LockManager
+
+class CyzerNotesApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+
+        // Initialize SQLCipher native libs BEFORE any DB access.
+        System.loadLibrary("sqlcipher")   // libsqlcipher.so for this artifact
+
+        // Initialize the base key loader early.
+        // This ensures the DB can be opened even before the UI is fully ready.
+        val lockManager = LockManager(this)
+        DbKeyProvider.initBaseKeyLoader { lockManager.getOrCreateBaseKey() }
+
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+                activity.window.setFlags(
+                    WindowManager.LayoutParams.FLAG_SECURE,
+                    WindowManager.LayoutParams.FLAG_SECURE
+                )
+            }
+            override fun onActivityStarted(activity: Activity) {}
+            override fun onActivityResumed(activity: Activity) {}
+            override fun onActivityPaused(activity: Activity) {}
+            override fun onActivityStopped(activity: Activity) {}
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+            override fun onActivityDestroyed(activity: Activity) {}
+        })
+    }
+}
