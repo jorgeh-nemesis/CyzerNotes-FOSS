@@ -4,7 +4,7 @@ An offline-first Android notes app built with Kotlin and Jetpack Compose — par
 
 Cyzer Notes stores plain notes, checklists and task lists in a local encrypted database. There is no account, no sync, no cloud and no telemetry.
 
-Current version: **1.0** (versionCode 1) · Android 8.0+ (`minSdk 26`) · `targetSdk 37`.
+Current version: **1.0.0** (versionCode 1) · Android 8.0+ (`minSdk 26`) · `targetSdk 37`.
 
 ## Key Security Properties
 
@@ -120,7 +120,8 @@ cd CyzerNotes
 ./gradlew assembleRelease    # release build
 ```
 
-Release signing is optional; provide your own keystore through the standard Android signing setup.
+Release builds are signed with the Cyzer suite key. See
+[`RELEASE.md`](RELEASE.md) for the maintainer procedure.
 The current release build is not minified.
 
 Import and export use the Android system document picker, so no storage permission is required.
@@ -142,6 +143,33 @@ The **Cyzer Suite Icons** source SVGs for this app live in
 
 * `cyzer-notes-dark.svg` — dark variant used by the launcher icons
 * `cyzer-notes-transparent.svg` — transparent-background variant
+
+## Download
+
+The latest signed APK is published on GitHub Releases:
+
+* [Cyzer Notes v1.0.0](https://github.com/jorgeh-nemesis/CyzerNotes-FOSS/releases/latest)
+* Asset: `CyzerNotes-v1.0.0.apk`
+
+Cyzer Notes requires Android 8.0 or newer (`minSdk 26`). If you previously
+installed a debug build, uninstall it before installing the release APK;
+debug and release builds use different signing keys.
+
+## Verifying the APK
+
+Each release includes `SHA256SUMS.txt` and is signed with the Cyzer suite
+release key. Its certificate fingerprint is:
+
+`57:AD:4C:6E:22:75:2E:D4:99:CF:37:D5:AD:FF:8F:06:6F:90:08:68:AE:EE:FF:94:3B:A2:34:87:5F:B2:0A:5C`
+
+Verify a download:
+
+```bash
+sha256sum -c SHA256SUMS.txt
+apksigner verify --print-certs CyzerNotes-v1.0.0.apk
+```
+
+The certificate digest printed by `apksigner` must match the fingerprint above.
 
 ## Maintainer
 
