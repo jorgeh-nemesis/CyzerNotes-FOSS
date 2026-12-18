@@ -3,8 +3,14 @@ package com.cyzer.cyzernotes.ui.dashboard
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -24,7 +30,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PushPin as FilledPushPin
@@ -39,18 +47,22 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.PushPin as OutlinedPushPin
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.Reorder
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -74,6 +86,10 @@ import com.cyzer.cyzernotes.util.LocalStrings
 import com.cyzer.cyzernotes.util.stripMarkdown
 import com.cyzer.cyzernotes.viewmodel.DashboardViewModel
 import kotlinx.coroutines.launch
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyStaggeredGridState
+import kotlin.math.PI
+import kotlin.math.sin
 
 @Composable
 fun DashboardScreen(
@@ -100,6 +116,25 @@ fun DashboardScreen(
     var showSelectionDeleteConfirm by remember { mutableStateOf(false) }
     var showSelectionFolderPicker by remember { mutableStateOf(false) }
 
+    var reorderMode by rememberSaveable { mutableStateOf(false) }
+    var reorderIds by remember { mutableStateOf(notes.map { it.id }) }
+    val latestReorderIds by rememberUpdatedState(reorderIds)
+    val gridState = rememberLazyStaggeredGridState()
+    val reorderableGridState = rememberReorderableLazyStaggeredGridState(gridState) { from, to ->
+        val fromId = latestReorderIds.getOrNull(from.index)
+        val toId = latestReorderIds.getOrNull(to.index)
+        if (fromId != null && toId != null && fromId != toId) {
+            reorderIds = ReorderState.swap(latestReorderIds, fromId, toId)
+        }
+    }
+
+    val displayedNotes = if (reorderMode) {
+        val order = reorderIds.withIndex().associate { it.value to it.index }
+        notes.sortedBy { order[it.id] ?: Int.MAX_VALUE }
+    } else notes
+    val wiggleClock = rememberReorderWiggleClock(reorderMode && displayedNotes.isNotEmpty())
+    val haptic = LocalHapticFeedback.current
+
     val selectionMode = selectedIds.isNotEmpty()
     val allSelectedPinned = SelectionState.allPinned(
         selectedIds,
@@ -111,13 +146,22 @@ fun DashboardScreen(
     // Drop selections that are no longer visible (filter/search change or deletion).
     LaunchedEffect(notes) { viewModel.pruneSelection(notes.map { it.id }.toSet()) }
 
-    BackHandler(enabled = selectionMode) { viewModel.clearSelection() }
+    // Keep the local drag order in sync with the database unless a drag is in progress.
+    LaunchedEffect(notes, reorderMode) {
+        if (!reorderableGridState.isAnyItemDragging) {
+            reorderIds = notes.map { it.id }
+        }
+    }
+
+    BackHandler(enabled = selectionMode || reorderMode) {
+        if (reorderMode) reorderMode = false else viewModel.clearSelection()
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = CyzerColors.Background,
         floatingActionButton = {
-            if (!selectionMode) {
+            if (!selectionMode && !reorderMode) {
                 FloatingActionButton(
                     onClick = { onCreateNew(if (selectedGroupId == -1L) null else selectedGroupId) },
                     shape = RoundedCornerShape(18.dp),
@@ -162,6 +206,31 @@ fun DashboardScreen(
                 ) {
                     CyzerNotesWordmark(fontSize = 26.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconToggleButton(
+                            checked = reorderMode,
+                            onCheckedChange = { enabled ->
+                                if (enabled) {
+                                    if (sortMode != SortMode.MANUAL) {
+                                        viewModel.setSortMode(SortMode.MANUAL)
+                                    }
+                                    reorderMode = true
+                                } else {
+                                    reorderMode = false
+                                }
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (reorderMode) CyzerColors.AccentSoft else Color.Transparent
+                                )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Reorder,
+                                contentDescription = if (reorderMode) s.dashReorderExit else s.dashReorderEnter,
+                                tint = if (reorderMode) CyzerColors.Accent else CyzerColors.TextSecondary
+                            )
+                        }
                         IconButton(
                             onClick = onSettings,
                             modifier = Modifier.size(48.dp)
@@ -299,6 +368,7 @@ fun DashboardScreen(
                             SortMode.UPDATED_DESC -> s.dashSortUpdated
                             SortMode.CREATED_DESC -> s.dashSortCreated
                             SortMode.TITLE_ASC -> s.dashSortTitle
+                            SortMode.MANUAL -> s.dashSortManual
                         }
                         ToolbarPill(
                             text = sortLabel,
@@ -313,11 +383,16 @@ fun DashboardScreen(
                             listOf(
                                 s.dashSortUpdated to SortMode.UPDATED_DESC,
                                 s.dashSortCreated to SortMode.CREATED_DESC,
-                                s.dashSortTitle to SortMode.TITLE_ASC
+                                s.dashSortTitle to SortMode.TITLE_ASC,
+                                s.dashSortManual to SortMode.MANUAL
                             ).forEach { (label, mode) ->
                                 DropdownMenuItem(
                                     text = { Text(label, style = NoirTypography.bodyMedium, color = CyzerColors.TextPrimary) },
-                                    onClick = { viewModel.setSortMode(mode); sortExpanded = false },
+                                    onClick = {
+                                        viewModel.setSortMode(mode)
+                                        if (mode != SortMode.MANUAL) reorderMode = false
+                                        sortExpanded = false
+                                    },
                                     trailingIcon = if (mode == sortMode) {
                                         {
                                             Icon(
@@ -349,7 +424,7 @@ fun DashboardScreen(
                 Spacer(modifier = Modifier.height(14.dp))
             }
 
-            if (notes.isEmpty()) {
+            if (displayedNotes.isEmpty()) {
                 val filtered = searchQuery.isNotEmpty() || selectedGroupId != null || typeFilter != null
                 EmptyState(
                     filtered = filtered,
@@ -358,24 +433,47 @@ fun DashboardScreen(
                 )
             } else {
                 LazyVerticalStaggeredGrid(
+                    state = gridState,
                     columns = StaggeredGridCells.Fixed(2),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalItemSpacing = 12.dp,
                     contentPadding = PaddingValues(top = 2.dp, bottom = 96.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(notes, key = { it.id }) { note ->
-                        NoteCard(
-                            note = note,
-                            selected = selectedIds.contains(note.id),
-                            selectionMode = selectionMode,
-                            modifier = Modifier.animateItem(),
-                            onClick = {
-                                if (selectionMode) viewModel.toggleSelection(note.id)
-                                else onNoteClick(note.id)
-                            },
-                            onLongPress = { viewModel.toggleSelection(note.id) }
-                        )
+                    items(displayedNotes, key = { it.id }) { note ->
+                        ReorderableItem(
+                            state = reorderableGridState,
+                            key = note.id,
+                            enabled = reorderMode
+                        ) { isDragging ->
+                            val dragHandleModifier = if (reorderMode) {
+                                Modifier.draggableHandle(
+                                    enabled = true,
+                                    onDragStarted = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    },
+                                    onDragStopped = {
+                                        viewModel.commitManualOrder(latestReorderIds)
+                                    }
+                                )
+                            } else {
+                                Modifier
+                            }
+                            NoteCard(
+                                note = note,
+                                selected = selectedIds.contains(note.id),
+                                selectionMode = selectionMode,
+                                modifier = dragHandleModifier,
+                                reorderMode = reorderMode,
+                                isDragging = isDragging,
+                                wiggleClock = wiggleClock,
+                                onClick = {
+                                    if (selectionMode) viewModel.toggleSelection(note.id)
+                                    else onNoteClick(note.id)
+                                },
+                                onLongPress = { viewModel.toggleSelection(note.id) }
+                            )
+                        }
                     }
                 }
             }
@@ -590,6 +688,21 @@ private fun DropdownFolderRow(label: String, onClick: () -> Unit) {
     }
 }
 
+@Composable
+private fun rememberReorderWiggleClock(active: Boolean): State<Float>? {
+    if (!active) return null
+    val transition = rememberInfiniteTransition(label = "reorderWiggle")
+    return transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 420, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "reorderWiggleAngle"
+    )
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NoteCard(
@@ -598,16 +711,40 @@ fun NoteCard(
     selectionMode: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
-    onLongPress: () -> Unit
+    onLongPress: () -> Unit,
+    reorderMode: Boolean = false,
+    isDragging: Boolean = false,
+    wiggleClock: State<Float>? = null
 ) {
     val s = LocalStrings.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.975f else 1f,
+        targetValue = when {
+            isDragging -> 1.04f
+            pressed -> 0.975f
+            else -> 1f
+        },
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "noteCardScale"
     )
+    val elevation by animateDpAsState(
+        targetValue = if (isDragging) 10.dp else 0.dp,
+        label = "noteCardElevation"
+    )
+    val wigglePhase = remember(note.id) {
+        ((note.id.hashCode() and 0x7fffffff) % 1000) / 1000f * (2.0 * PI).toFloat()
+    }
+    val clickModifier = if (reorderMode) {
+        Modifier
+    } else {
+        Modifier.combinedClickable(
+            interactionSource = interaction,
+            indication = null,
+            onClick = onClick,
+            onLongClick = onLongPress
+        )
+    }
 
     Card(
         modifier = modifier
@@ -615,22 +752,29 @@ fun NoteCard(
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
+                if (reorderMode && !isDragging && wiggleClock != null) {
+                    val angle = wiggleClock.value + wigglePhase
+                    rotationZ = sin(angle) * 1.4f
+                    translationY = sin(angle * 2f) * 0.5.dp.toPx()
+                } else {
+                    rotationZ = 0f
+                    translationY = 0f
+                }
             }
-            .combinedClickable(
-                interactionSource = interaction,
-                indication = null,
-                onClick = onClick,
-                onLongClick = onLongPress
-            )
+            .then(clickModifier)
             .semantics { this.selected = selected },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (selected) CyzerColors.AccentSoft else CyzerColors.SurfaceElevated
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = elevation),
         border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
-            color = if (selected) CyzerColors.Accent else CyzerColors.Outline
+            width = if (selected || isDragging) 2.dp else 1.dp,
+            color = when {
+                isDragging -> CyzerColors.Accent
+                selected -> CyzerColors.Accent
+                else -> CyzerColors.Outline
+            }
         )
     ) {
         Row(modifier = Modifier.height(IntrinsicSize.Min)) {

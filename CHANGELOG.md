@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-18
+
+### Added
+
+- Manual note reordering: a toggle beside Settings enters reorder mode, where notes
+  wiggle and can be dragged into a new order. The arrangement is saved as the new
+  `SORT: MANUAL` mode, preserving relative positions of filtered-out notes.
+
 ### Fixed
 
 - Deleting a folder now moves its notes to Uncategorised in a single Room transaction instead of

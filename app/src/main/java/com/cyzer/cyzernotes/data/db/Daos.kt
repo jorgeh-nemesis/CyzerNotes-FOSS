@@ -25,6 +25,10 @@ interface NoteDao {
     fun getAllActiveNotes(): Flow<List<NoteWithItems>>
 
     @Transaction
+    @Query("SELECT * FROM notes WHERE isDeleted = 0")
+    suspend fun getAllActiveNotesOnce(): List<NoteWithItems>
+
+    @Transaction
     @Query("SELECT * FROM notes WHERE groupId = :groupId AND isDeleted = 0")
     fun getActiveNotesByGroup(groupId: Long): Flow<List<NoteWithItems>>
 
@@ -91,6 +95,9 @@ interface NoteDao {
 
     @Query("UPDATE notes SET groupId = NULL WHERE groupId = :groupId")
     suspend fun clearGroupForNotes(groupId: Long)
+
+    @Query("UPDATE notes SET orderIndex = :orderIndex WHERE id = :id")
+    suspend fun updateOrderIndex(id: String, orderIndex: Long)
 
     @Query("UPDATE notes SET isDeleted = 1, deletedAt = :now WHERE id = :id")
     suspend fun softDelete(id: String, now: Long)

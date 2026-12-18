@@ -149,6 +149,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             val resolvedCreatedAt = if (isNew) now else createdAt
             if (isNew) createdAt = resolvedCreatedAt
 
+            if (isNew && existingOrderIndex == 0L) existingOrderIndex = System.currentTimeMillis()
             val entity = NoteEntity(
                 id = id,
                 title = snapshot.title.ifBlank { "Untitled" },

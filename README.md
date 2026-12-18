@@ -4,7 +4,7 @@ An offline-first Android notes app built with Kotlin and Jetpack Compose — par
 
 Cyzer Notes stores plain notes, checklists and task lists in a local encrypted database. There is no account, no sync, no cloud and no telemetry.
 
-Current version: **1.0.0** (versionCode 1) · Android 8.0+ (`minSdk 26`) · `targetSdk 37`.
+Current version: **1.1.0** (versionCode 2) · Android 8.0+ (`minSdk 26`) · `targetSdk 37`.
 
 ## Key Security Properties
 
@@ -56,7 +56,11 @@ restored on another install.
 ## Features
 
 * **Dashboard grid:** a masonry-style note wall with pinned notes, folder filters, type filters
-  (All / Notes / Checklists / Tasks), live search and sort by updated, created or title.
+  (All / Notes / Checklists / Tasks), live search and sort by updated, created, title or manual
+  order.
+* **Manual reordering:** the toggle to the left of Settings switches to reorder mode, making
+  every note wiggle so it is clear they can be dragged. Dropping notes saves the new arrangement
+  as `SORT: MANUAL`, including when a search, folder or type filter hides some notes.
 * **Folders:** create, rename and delete folders, and move notes between them from the dashboard or
   the editor. Deleting a folder moves its notes to Uncategorised instead of leaving them orphaned.
 * **Three note types:**
@@ -93,7 +97,7 @@ app/src/main/java/com/cyzer/cyzernotes/
     model/                         Note types, priorities, sort modes, timestamp formatting
     security/                      Base-key wrapping, PBKDF2 verifier, lock manager, biometrics
   ui/
-    dashboard/                     Masonry grid, search/filter/sort, multi-select, selection state
+    dashboard/                     Masonry grid, search/filter/sort, manual reorder, multi-select
     editor/                        Plain / checklist / task editor with auto-save
     groups/                        Folder management
     trash/                         Trash, restore and permanent delete
@@ -111,6 +115,7 @@ app/src/main/java/com/cyzer/cyzernotes/
   viewmodel/                       Dashboard, editor, folders, trash and settings state holders
 app/src/test/java/com/cyzer/cyzernotes/
   ui/dashboard/SelectionStateTest.kt   Multi-select behaviour and pruning
+  ui/dashboard/ReorderStateTest.kt     Swap semantics and filtered manual ordering
   data/security/KeyDerivationTest.kt   PBKDF2 determinism, key length and zeroing
 ```
 
@@ -141,10 +146,12 @@ Import and export use the Android system document picker, so no storage permissi
 ./gradlew test
 ```
 
-Host-side tests cover dashboard selection state (toggle, pruning stale ids and clearing) and
-PBKDF2 key derivation (determinism, salt and secret separation, salt lengths and zeroing).
-Backup export/import, the wrong-passphrase path and the file-picker flow were additionally
-verified on-device; there is no automated Android instrumentation suite yet.
+Host-side tests cover dashboard selection state (toggle, pruning stale ids and clearing), manual
+reorder helpers (swap semantics and keeping hidden notes in their slots), and PBKDF2 key
+derivation (determinism, salt and secret separation, salt lengths and zeroing).
+Drag-and-drop reordering was verified on-device; backup export/import, the wrong-passphrase path
+and the file-picker flow were also verified on-device. There is no automated Android
+instrumentation suite yet.
 
 ## Icons
 
@@ -158,8 +165,8 @@ The **Cyzer Suite Icons** source SVGs for this app live in
 
 The latest signed APK is published on GitHub Releases:
 
-* [Cyzer Notes v1.0.0](https://github.com/jorgeh-nemesis/CyzerNotes-FOSS/releases/latest)
-* Asset: `CyzerNotes-v1.0.0.apk`
+* [Cyzer Notes v1.1.0](https://github.com/jorgeh-nemesis/CyzerNotes-FOSS/releases/latest)
+* Asset: `CyzerNotes-v1.1.0.apk`
 
 Cyzer Notes requires Android 8.0 or newer (`minSdk 26`). If you previously
 installed a debug build, uninstall it before installing the release APK;
@@ -176,7 +183,7 @@ Verify a download:
 
 ```bash
 sha256sum -c SHA256SUMS.txt
-apksigner verify --print-certs CyzerNotes-v1.0.0.apk
+apksigner verify --print-certs CyzerNotes-v1.1.0.apk
 ```
 
 The certificate digest printed by `apksigner` must match the fingerprint above.

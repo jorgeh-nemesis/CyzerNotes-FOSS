@@ -8,13 +8,18 @@ import androidx.room.withTransaction
 import com.cyzer.cyzernotes.data.db.CyzerNotesDatabase
 import com.cyzer.cyzernotes.data.db.GroupEntity
 import com.cyzer.cyzernotes.data.model.*
+import com.cyzer.cyzernotes.ui.dashboard.ReorderState
 import com.cyzer.cyzernotes.ui.dashboard.SelectionState
 import com.cyzer.cyzernotes.util.SettingsManager
 import com.cyzer.cyzernotes.util.toCyzerNote
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class DashboardViewModel(application: Application) : AndroidViewModel(application) {
     init {
@@ -28,6 +33,8 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     private val _groupId = MutableStateFlow<Long?>(null)
     private val _typeFilter = MutableStateFlow<NoteType?>(null)
     private val _sortMode = MutableStateFlow(settings.sortMode)
+    private val reorderMutex = Mutex()
+    private var sortJob: Job? = null
 
     val selectedGroupId: StateFlow<Long?> = _groupId.asStateFlow()
     val typeFilter: StateFlow<NoteType?> = _typeFilter.asStateFlow()
@@ -67,13 +74,20 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    private fun manualComparator(): Comparator<CyzerNote> =
+        compareBy<CyzerNote> { it.orderIndex }
+            .thenByDescending { it.updatedAt }
+            .thenBy { it.id }
+
     private fun getComparator(mode: SortMode): Comparator<CyzerNote> {
+        if (mode == SortMode.MANUAL) return manualComparator()
         return compareByDescending<CyzerNote> { it.pinned }
             .then { a, b ->
                 when (mode) {
                     SortMode.UPDATED_DESC -> b.updatedAt.compareTo(a.updatedAt)
                     SortMode.CREATED_DESC -> b.createdAt.compareTo(a.createdAt)
                     SortMode.TITLE_ASC -> a.title.lowercase().compareTo(b.title.lowercase())
+                    SortMode.MANUAL -> 0
                 }
             }
     }
@@ -86,8 +100,61 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     fun setTypeFilter(type: NoteType?) { _typeFilter.value = type }
     
     fun setSortMode(mode: SortMode) {
-        settings.sortMode = mode
-        _sortMode.value = mode
+        val previous = _sortMode.value
+        if (mode == previous) return
+        sortJob?.cancel()
+        if (mode == SortMode.MANUAL) {
+            // Snapshot the order currently on screen as the base manual order.
+            sortJob = viewModelScope.launch {
+                reorderMutex.withLock {
+                    val db = CyzerNotesDatabase.getInstance(getApplication())
+                    db.withTransaction {
+                        val dao = getNoteDao()
+                        val ordered = dao.getAllActiveNotesOnce()
+                            .map { it.toCyzerNote() }
+                            .sortedWith(getComparator(previous))
+                        ordered.forEachIndexed { index, note ->
+                            if (note.orderIndex != index.toLong()) {
+                                dao.updateOrderIndex(note.id, index.toLong())
+                            }
+                        }
+                    }
+                }
+                ensureActive()
+                settings.sortMode = mode
+                _sortMode.value = mode
+            }
+        } else {
+            settings.sortMode = mode
+            _sortMode.value = mode
+        }
+    }
+
+    /**
+     * Persists a drag-reordered visible list into the global manual order.
+     * Hidden notes (filtered out by folder, type or search) keep their slots.
+     */
+    fun commitManualOrder(visibleOrderedIds: List<String>) {
+        if (visibleOrderedIds.isEmpty()) return
+        viewModelScope.launch {
+            reorderMutex.withLock {
+                val db = CyzerNotesDatabase.getInstance(getApplication())
+                db.withTransaction {
+                    val dao = getNoteDao()
+                    val allNotes = dao.getAllActiveNotesOnce().map { it.toCyzerNote() }
+                    val allById = allNotes.associateBy { it.id }
+                    val globalIds = allNotes.sortedWith(manualComparator()).map { it.id }
+                    val reordered = ReorderState.applyVisibleOrder(globalIds, visibleOrderedIds)
+                        ?: return@withTransaction
+                    reordered.forEachIndexed { index, id ->
+                        val note = allById[id] ?: return@forEachIndexed
+                        if (note.orderIndex != index.toLong()) {
+                            dao.updateOrderIndex(id, index.toLong())
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // ── Multi-selection ───────────────────────────────────

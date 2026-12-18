@@ -30,6 +30,8 @@ data class AppStrings(
     val dashFilterTasks: String,
     val dashFoldersButton: String,
     val dashSettingsButton: String,
+    val dashReorderEnter: String,
+    val dashReorderExit: String,
     val dashClearSearch: String,
     val selectionCount: String,
     val selectionClear: String,
@@ -46,6 +48,7 @@ data class AppStrings(
     val dashSortUpdated: String,
     val dashSortCreated: String,
     val dashSortTitle: String,
+    val dashSortManual: String,
     
     // Empty states
     val emptyNoNotes: String,
@@ -192,6 +195,8 @@ val EnglishStrings = AppStrings(
     dashFilterTasks        = "Tasks",
     dashFoldersButton      = "Folders",
     dashSettingsButton     = "Settings",
+    dashReorderEnter       = "Reorder notes",
+    dashReorderExit        = "Finish reordering",
     dashClearSearch        = "Clear search",
     selectionCount         = "%d SELECTED",
     selectionClear         = "Clear selection",
@@ -207,6 +212,7 @@ val EnglishStrings = AppStrings(
     dashSortUpdated        = "SORT: UPDATED",
     dashSortCreated        = "SORT: CREATED",
     dashSortTitle          = "SORT: TITLE",
+    dashSortManual         = "SORT: MANUAL",
     
     emptyNoNotes           = "NO NOTES YET",
     emptyNoNotesHint       = "Tap + to create your first note.",
@@ -345,6 +351,8 @@ val PortugueseStrings = AppStrings(
     dashFilterTasks        = "Tarefas",
     dashFoldersButton      = "Pastas",
     dashSettingsButton     = "Configurações",
+    dashReorderEnter       = "Reordenar notas",
+    dashReorderExit        = "Concluir reordenação",
     dashClearSearch        = "Limpar pesquisa",
     selectionCount         = "%d SELECIONADAS",
     selectionClear         = "Limpar seleção",
@@ -360,6 +368,7 @@ val PortugueseStrings = AppStrings(
     dashSortUpdated        = "ORDEM: ATUALIZAÇÃO",
     dashSortCreated        = "ORDEM: CRIAÇÃO",
     dashSortTitle          = "ORDEM: TÍTULO",
+    dashSortManual         = "ORDEM: MANUAL",
     
     emptyNoNotes           = "SEM NOTAS",
     emptyNoNotesHint       = "Toque em + para criar sua primeira nota.",

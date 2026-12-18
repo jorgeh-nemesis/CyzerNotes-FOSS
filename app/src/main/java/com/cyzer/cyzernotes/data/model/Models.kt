@@ -7,7 +7,7 @@ import java.time.format.DateTimeFormatter
 
 enum class NoteType { PLAIN, CHECKLIST, TASK }
 enum class Priority { LOW, MEDIUM, HIGH }
-enum class SortMode { UPDATED_DESC, CREATED_DESC, TITLE_ASC }
+enum class SortMode { UPDATED_DESC, CREATED_DESC, TITLE_ASC, MANUAL }
 
 data class CheckItem(val text: String, val checked: Boolean = false)
 

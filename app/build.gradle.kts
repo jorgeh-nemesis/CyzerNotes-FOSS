@@ -13,8 +13,8 @@ android {
         applicationId = "com.cyzer.cyzernotes"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -73,6 +73,9 @@ dependencies {
     // Security
     implementation(libs.androidx.security.crypto)
     implementation(libs.androidx.biometric)
+
+    // Drag-and-drop reordering
+    implementation(libs.reorderable)
 
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
