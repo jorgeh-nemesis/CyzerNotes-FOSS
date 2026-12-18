@@ -1,5 +1,6 @@
 package com.cyzer.cyzernotes.data.db
 
+import android.util.Log
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import org.json.JSONArray
@@ -11,7 +12,10 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
             try {
                 db.execSQL("ALTER TABLE `$table` ADD COLUMN `$column` $type")
             } catch (e: Exception) {
-                // Column likely already exists
+                if (!e.message.orEmpty().contains("duplicate column", ignoreCase = true)) {
+                    throw e
+                }
+                Log.w("CyzerNotesMigration", "Column $table.$column already exists", e)
             }
         }
 

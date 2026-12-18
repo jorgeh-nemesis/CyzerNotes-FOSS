@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
 import com.cyzer.cyzernotes.data.db.CyzerNotesDatabase
 import com.cyzer.cyzernotes.data.db.GroupEntity
 import com.cyzer.cyzernotes.data.model.*
@@ -160,7 +161,12 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun addGroup(name: String) = viewModelScope.launch { getGroupDao().insertGroup(GroupEntity(name = name)) }
     fun updateGroup(group: GroupEntity) = viewModelScope.launch { getGroupDao().updateGroup(group) }
-    fun deleteGroup(group: GroupEntity) = viewModelScope.launch { getGroupDao().deleteGroup(group) }
+    fun deleteGroup(group: GroupEntity) = viewModelScope.launch {
+        CyzerNotesDatabase.getInstance(getApplication()).withTransaction {
+            getNoteDao().clearGroupForNotes(group.id)
+            getGroupDao().deleteGroup(group)
+        }
+    }
 
     private data class StateParams(
         val query: String,

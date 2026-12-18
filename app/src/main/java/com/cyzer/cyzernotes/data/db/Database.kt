@@ -1,7 +1,6 @@
 package com.cyzer.cyzernotes.data.db
 
 import android.content.Context
-import android.util.Log
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -39,7 +38,6 @@ abstract class CyzerNotesDatabase : RoomDatabase() {
                 if (INSTANCE != null) return@synchronized INSTANCE!!
                 
                 val activeKey = DbKeyProvider.getActiveKey()
-                Log.d("CyzerNotesDB", "Attempting to open database. hasDerivedKey=${DbKeyProvider.hasDerivedKey()}")
 
                 val factory = SupportOpenHelperFactory(keyToRawSpec(activeKey), object : SQLiteDatabaseHook {
                     override fun preKey(connection: SQLiteConnection?) {}

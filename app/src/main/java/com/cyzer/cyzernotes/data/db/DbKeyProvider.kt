@@ -1,10 +1,9 @@
 package com.cyzer.cyzernotes.data.db
 
 /**
- * Provides the encryption key for the database.
- * 
- * Since the PIN-based rekeying has been removed, this provider now primarily
- * returns the stable base key.
+ * Provides the database encryption key.
+ *
+ * The key is the app's stable random base key, unwrapped from the Android Keystore.
  */
 object DbKeyProvider {
     @Volatile
@@ -14,17 +13,9 @@ object DbKeyProvider {
         baseKeyLoader = loader
     }
 
-    /**
-     * Returns the active database encryption key.
-     * With the simplified security model, this is always the base key.
-     */
+    /** Returns a defensive copy of the active database encryption key. */
     fun getActiveKey(): ByteArray {
         val loader = baseKeyLoader ?: error("DbKeyProvider base key loader not initialized")
         return loader().copyOf()
     }
-
-    // Deprecated/Unused paths kept for API stability during migration
-    fun setDerivedKey(key: ByteArray) {}
-    fun clear() {}
-    fun hasDerivedKey(): Boolean = false
 }

@@ -349,7 +349,7 @@ fun PinDialog(
 
                 TextField(
                     value = if (step == 0) pin else confirmPin,
-                    onValueChange = { if (it.length <= 6) { if (step == 0) pin = it else confirmPin = it } },
+                    onValueChange = { if (it.length <= 6 && it.all { ch -> ch.isDigit() }) { if (step == 0) pin = it else confirmPin = it } },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     textStyle = NoirTypography.bodyLarge.copy(color = TextPrimary),

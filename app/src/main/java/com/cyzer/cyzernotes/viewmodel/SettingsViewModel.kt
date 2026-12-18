@@ -55,9 +55,13 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun exportBackup(uri: Uri, passphrase: CharArray, onDone: (Boolean) -> Unit) = viewModelScope.launch { 
+    fun exportBackup(uri: Uri, passphrase: CharArray, onDone: (Boolean) -> Unit) = viewModelScope.launch {
         val ok = BackupHelper.exportDatabase(getApplication(), uri, passphrase)
         withContext(Dispatchers.Main) { onDone(ok) }
+        if (ok) {
+            kotlinx.coroutines.delay(1500)
+            AppRestart.triggerAppRestart(getApplication())
+        }
     }
     
     fun importBackup(uri: Uri, passphrase: CharArray, onSuccess: () -> Unit, onError: (String) -> Unit) = viewModelScope.launch {

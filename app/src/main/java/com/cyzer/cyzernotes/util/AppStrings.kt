@@ -14,6 +14,10 @@ data class AppStrings(
     val lockBiometricPromptSubtitle: String,
     val lockUsePin: String,
     val lockBiometricNote: String,
+    val lockForgotPin: String,
+    val lockForgotPinTitle: String,
+    val lockForgotPinMessage: String,
+    val lockForgotPinClose: String,
 
     // ── DashboardScreen ───────────────────────────────────
     val dashSearchPlaceholder: String,
@@ -60,6 +64,7 @@ data class AppStrings(
     val groupNameLabel: String,
     val groupConfirm: String,
     val groupCancel: String,
+    val groupDeleteNotesHint: String,
 
     // ── NoteEditorScreen ──────────────────────────────────
     val editorNewTitle: String,
@@ -172,6 +177,10 @@ val EnglishStrings = AppStrings(
     lockBiometricPromptSubtitle = "Confirm your fingerprint",
     lockUsePin             = "USE PIN",
     lockBiometricNote      = "Biometric unlock is a convenience gate. Your PIN remains the security root.",
+    lockForgotPin          = "FORGOT PIN?",
+    lockForgotPinTitle     = "PIN RECOVERY",
+    lockForgotPinMessage   = "There is no PIN reset inside the app. To recover, restore a backup: clear the app's data or reinstall it, open Settings, and import your .enc backup with its passphrase. Notes that were never exported cannot be recovered.",
+    lockForgotPinClose     = "CLOSE",
 
     dashSearchPlaceholder  = "Search notes...",
     dashAllFolders         = "All Folders",
@@ -214,6 +223,7 @@ val EnglishStrings = AppStrings(
     groupNameLabel         = "FOLDER NAME",
     groupConfirm           = "CONFIRM",
     groupCancel            = "CANCEL",
+    groupDeleteNotesHint   = "Notes in this folder will be moved to Uncategorised.",
 
     editorNewTitle         = "New Note",
     editorEditTitle        = "Edit Note",
@@ -258,7 +268,7 @@ val EnglishStrings = AppStrings(
     settingsBackupTitle    = "CRYPTOGRAPHIC BACKUP ARCHIVE",
     settingsExportBackup   = "EXPORT BACKUP",
     settingsImportBackup   = "IMPORT BACKUP",
-    settingsBackupExported = "Backup exported",
+    settingsBackupExported = "Backup exported. App will restart.",
     settingsBackupRestored = "Backup restored. App will restart.",
     settingsUnderstand     = "I UNDERSTAND",
     settingsPinWarning     = "This PIN protects access to the app. If you forget it, you will need a backup archive to recover your notes.",
@@ -320,6 +330,10 @@ val PortugueseStrings = AppStrings(
     lockBiometricPromptSubtitle = "Confirme sua impressão digital",
     lockUsePin             = "USAR PIN",
     lockBiometricNote      = "O desbloqueio biométrico é apenas uma conveniência. Seu PIN continua sendo a raiz de segurança.",
+    lockForgotPin          = "ESQUECEU O PIN?",
+    lockForgotPinTitle     = "RECUPERAÇÃO DE PIN",
+    lockForgotPinMessage   = "Não há redefinição de PIN dentro do app. Para recuperar, restaure um backup: limpe os dados do app ou reinstale-o, abra Configurações e importe seu backup .enc com a senha. Notas que nunca foram exportadas não podem ser recuperadas.",
+    lockForgotPinClose     = "FECHAR",
 
     dashSearchPlaceholder  = "Pesquisar notas...",
     dashAllFolders         = "Todas as Pastas",
@@ -362,6 +376,7 @@ val PortugueseStrings = AppStrings(
     groupNameLabel         = "NOME DA PASTA",
     groupConfirm           = "CONFIRMAR",
     groupCancel            = "CANCELAR",
+    groupDeleteNotesHint   = "As notas desta pasta serão movidas para Sem categoria.",
 
     editorNewTitle         = "Nova Nota",
     editorEditTitle        = "Editar Nota",
@@ -406,7 +421,7 @@ val PortugueseStrings = AppStrings(
     settingsBackupTitle    = "ARQUIVO DE BACKUP CRIPTOGRÁFICO",
     settingsExportBackup   = "EXPORTAR BACKUP",
     settingsImportBackup   = "IMPORTAR BACKUP",
-    settingsBackupExported = "Backup exportado",
+    settingsBackupExported = "Backup exportado. O app será reiniciado.",
     settingsBackupRestored = "Backup restaurado. O app será reiniciado.",
     settingsUnderstand     = "EU ENTENDO",
     settingsPinWarning     = "Este PIN protege o acesso ao aplicativo. Se você o esquecer, precisará de um arquivo de backup para recuperar suas notas.",

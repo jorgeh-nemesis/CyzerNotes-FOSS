@@ -49,6 +49,7 @@ fun LockScreen(
     val biometricEnabled = viewModel.isBiometricEnabled
     var pin by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var showForgotPinDialog by remember { mutableStateOf(false) }
 
     fun launchBiometric() {
         val host = activity ?: return
@@ -202,8 +203,19 @@ fun LockScreen(
                     )
                 }
 
+                TextButton(
+                    onClick = { showForgotPinDialog = true },
+                    modifier = Modifier.padding(top = 4.dp)
+                ) {
+                    Text(
+                        text = s.lockForgotPin,
+                        style = NoirTypography.labelMedium,
+                        color = CyzerColors.TextSecondary
+                    )
+                }
+
                 if (biometricEnabled) {
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Box(
                         modifier = Modifier
                             .size(64.dp)
@@ -235,5 +247,36 @@ fun LockScreen(
                 }
             }
         }
+    }
+
+    if (showForgotPinDialog) {
+        AlertDialog(
+            onDismissRequest = { showForgotPinDialog = false },
+            title = {
+                Text(
+                    text = s.lockForgotPinTitle,
+                    style = NoirTypography.headlineSmall,
+                    color = CyzerColors.TextPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = s.lockForgotPinMessage,
+                    style = NoirTypography.bodyMedium,
+                    color = CyzerColors.TextSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showForgotPinDialog = false }) {
+                    Text(
+                        text = s.lockForgotPinClose,
+                        style = NoirTypography.labelMedium,
+                        color = CyzerColors.Accent
+                    )
+                }
+            },
+            containerColor = CyzerColors.SurfaceElevated,
+            shape = RoundedCornerShape(24.dp)
+        )
     }
 }

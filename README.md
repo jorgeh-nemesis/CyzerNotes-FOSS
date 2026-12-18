@@ -16,9 +16,15 @@ Current version: **1.0.0** (versionCode 1) · Android 8.0+ (`minSdk 26`) · `tar
   `SecureRandom`. That key is wrapped with an Android Keystore AES-256-GCM key and the wrapped
   blob is kept in `EncryptedSharedPreferences` (AES256-SIV keys, AES256-GCM values).
 * **PIN as an access gate:** setting a PIN stores a salted PBKDF2-HMAC-SHA256 verifier
-  (120,000 iterations, 256-bit output). The PIN gates the UI and is **not** the database key, so
-  forgetting it does not make the database unreadable by the app — a backup archive is the
-  recovery path. The PIN must be at least 4 digits, and the typed `CharArray` is zeroed after use.
+  (120,000 iterations, 256-bit output). The PIN gates the UI and is **not** the database key.
+  It is 4 to 6 digits (digits only), and the typed `CharArray` is zeroed after use. There is no
+  in-app PIN reset: forgetting the PIN requires restoring a previously exported `.enc` backup
+  (clear the app's data or reinstall, then import the backup in Settings); notes that were never
+  exported cannot be recovered. The lock screen explains this recovery path.
+* **PIN storage fallback:** if `EncryptedSharedPreferences` cannot be opened, the lock, language
+  and sort preferences fall back to private local `SharedPreferences` files. For the lock this
+  stores the PBKDF2 verifier and the Keystore-wrapped key blob without the extra AES layer; the
+  PIN itself is never stored, and the database remains SQLCipher-encrypted.
 * **Biometrics:** fingerprint unlock uses `BIOMETRIC_STRONG` and is a convenience gate over the
   PIN only. It is available only while a PIN is configured, and the PIN is always the fallback.
 * **Screen capture blocked:** `FLAG_SECURE` is applied to every activity, preventing screenshots
@@ -38,7 +44,9 @@ Settings → **Cryptographic Backup Archive** creates a portable `.enc` file:
 * The exported database is encrypted with AES-256-GCM using a fresh 12-byte IV and a 128-bit tag.
 * The file starts with the `CNB1` magic, a version byte, the salt, the IV and the ciphertext.
 * Import validates the magic and version, decrypts with the supplied passphrase, re-exports the
-  snapshot under the device's base key, replaces the local database, and restarts the app.
+  snapshot under the device's base key, stages the new database next to the live file, fsyncs it,
+  and replaces the database atomically; temporary files are removed on every path. After a
+  successful export or import the app restarts so every screen reconnects to the fresh database.
 * A wrong passphrase or corrupted archive is reported with a clear message and leaves the current
   data untouched.
 
@@ -50,7 +58,7 @@ restored on another install.
 * **Dashboard grid:** a masonry-style note wall with pinned notes, folder filters, type filters
   (All / Notes / Checklists / Tasks), live search and sort by updated, created or title.
 * **Folders:** create, rename and delete folders, and move notes between them from the dashboard or
-  the editor.
+  the editor. Deleting a folder moves its notes to Uncategorised instead of leaving them orphaned.
 * **Three note types:**
   * **Plain notes** with free-form text.
   * **Checklists** with checkable items and progress (`done / total`).
@@ -65,7 +73,7 @@ restored on another install.
   wiped in one confirmed action.
 * **Empty states:** the dashboard distinguishes "no notes yet" from "no matches" so a filter or
   search never looks like data loss.
-* **Security settings:** set or update the access PIN, enable biometrics, export and import
+* **Security settings:** set or update a 4–6 digit access PIN, enable biometrics, export and import
   encrypted backups.
 * **Localized UI:** complete English and Brazilian Portuguese strings, switchable at runtime.
 * Shared Cyzer design language: dark obsidian surfaces, neon-green accent `#2EFC54`, rounded
@@ -103,6 +111,7 @@ app/src/main/java/com/cyzer/cyzernotes/
   viewmodel/                       Dashboard, editor, folders, trash and settings state holders
 app/src/test/java/com/cyzer/cyzernotes/
   ui/dashboard/SelectionStateTest.kt   Multi-select behaviour and pruning
+  data/security/KeyDerivationTest.kt   PBKDF2 determinism, key length and zeroing
 ```
 
 ## Requirements
@@ -132,9 +141,10 @@ Import and export use the Android system document picker, so no storage permissi
 ./gradlew test
 ```
 
-Host-side tests currently cover dashboard selection state (toggle, pruning stale ids and clearing).
-Backup export/import, the wrong-passphrase path and the file-picker flow were additionally verified
-on-device.
+Host-side tests cover dashboard selection state (toggle, pruning stale ids and clearing) and
+PBKDF2 key derivation (determinism, salt and secret separation, salt lengths and zeroing).
+Backup export/import, the wrong-passphrase path and the file-picker flow were additionally
+verified on-device; there is no automated Android instrumentation suite yet.
 
 ## Icons
 

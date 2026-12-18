@@ -35,6 +35,7 @@ class LockManager(private val context: Context) {
                 EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
             )
         } catch (e: Exception) {
+            android.util.Log.w("LockManager", "EncryptedSharedPreferences unavailable; using local fallback", e)
             context.getSharedPreferences("cyzernotes_lock_prefs_fallback", Context.MODE_PRIVATE)
         }
     }

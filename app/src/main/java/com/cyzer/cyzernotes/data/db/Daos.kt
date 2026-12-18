@@ -89,6 +89,9 @@ interface NoteDao {
     @Query("UPDATE notes SET groupId = :groupId WHERE id IN (:ids)")
     suspend fun updateGroupIdBatch(ids: List<String>, groupId: Long?)
 
+    @Query("UPDATE notes SET groupId = NULL WHERE groupId = :groupId")
+    suspend fun clearGroupForNotes(groupId: Long)
+
     @Query("UPDATE notes SET isDeleted = 1, deletedAt = :now WHERE id = :id")
     suspend fun softDelete(id: String, now: Long)
 

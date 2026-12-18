@@ -11,6 +11,8 @@ import kotlinx.coroutines.withContext
 import net.zetetic.database.sqlcipher.SQLiteDatabase
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -42,6 +44,8 @@ object BackupHelper {
      */
     suspend fun exportDatabase(context: Context, uri: Uri, passphrase: CharArray): Boolean = withContext(Dispatchers.IO) {
         var backupKey: ByteArray? = null
+        var tempExport: File? = null
+        var closedRoom = false
         try {
             Log.e(TAG, "export: START")
             // Open a dedicated connection to the LIVE db in v3 mode so ATTACH inherits v3.
@@ -53,32 +57,34 @@ object BackupHelper {
             val key = KeyDerivation.deriveKey(passphrase, salt)
             backupKey = key
 
-            val tempExport = File(context.cacheDir, "temp_export.db")
-            if (tempExport.exists()) tempExport.delete()
-            tempExport.createNewFile() // Ensure file exists before ATTACH
+            val temp = File(context.cacheDir, "temp_export.db")
+            tempExport = temp
+            if (temp.exists()) temp.delete()
+            temp.createNewFile() // Ensure file exists before ATTACH
 
             // Close Room's handle so we can open our own v3-default connection exclusively.
             CyzerNotesDatabase.closeInstance()
+            closedRoom = true
             val liveKey = LockManager(context).getOrCreateBaseKey()
             val live = openV3(dbFile.path, liveKey, SQLiteDatabase.OPEN_READWRITE)
             try {
                 // New attached backup db inherits v3 from cipher_default_compatibility (set in openV3).
-                live.rawExecSQL("ATTACH DATABASE '${tempExport.path}' AS backup KEY \"x'${key.toHex()}'\";")
+                live.rawExecSQL("ATTACH DATABASE '${temp.path}' AS backup KEY \"x'${key.toHex()}'\";")
                 live.rawExecSQL("SELECT sqlcipher_export('backup');")
                 live.rawExecSQL("DETACH DATABASE backup;")
             } finally {
                 live.close()
             }
-            Log.e(TAG, "export: sqlcipher_export done, tempSize=${tempExport.length()}")
-            if (!tempExport.exists() || tempExport.length() == 0L) {
+            Log.e(TAG, "export: sqlcipher_export done, tempSize=${temp.length()}")
+            if (!temp.exists() || temp.length() == 0L) {
                 Log.e(TAG, "export: FAIL temp export empty"); return@withContext false
             }
 
             val iv = KeyDerivation.generateSalt(12)
             val cipherGcm = Cipher.getInstance("AES/GCM/NoPadding")
             cipherGcm.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
-            val encryptedDb = cipherGcm.doFinal(tempExport.readBytes())
-            tempExport.delete()
+            val encryptedDb = cipherGcm.doFinal(temp.readBytes())
+            temp.delete()
 
             val pfd = context.contentResolver.openFileDescriptor(uri, "wt")
                 ?: context.contentResolver.openFileDescriptor(uri, "w")
@@ -95,8 +101,13 @@ object BackupHelper {
         } catch (e: Exception) {
             Log.e(TAG, "export: EXCEPTION", e); false
         } finally {
+            tempExport?.delete()
             backupKey?.let { KeyDerivation.zeroOut(it) }
             KeyDerivation.zeroOut(passphrase)
+            if (closedRoom) {
+                runCatching { CyzerNotesDatabase.getInstance(context) }
+                    .onFailure { Log.w(TAG, "export: could not reopen Room", it) }
+            }
         }
     }
 
@@ -119,17 +130,21 @@ object BackupHelper {
     suspend fun importDatabase(context: Context, uri: Uri, passphrase: CharArray): ImportResult = withContext(Dispatchers.IO) {
         var backupKey: ByteArray? = null
         var baseKey: ByteArray? = null
+        var encTemp: File? = null
+        var outTemp: File? = null
+        var importTemp: File? = null
+        var closedRoom = false
         try {
             context.contentResolver.openInputStream(uri)?.use { input ->
                 val magic = ByteArray(4)
-                if (input.read(magic) != 4 || String(magic) != MAGIC)
+                if (!input.readFully(magic) || String(magic) != MAGIC)
                     return@withContext ImportResult.Error("Not a valid Cyzer Notes backup")
                 val version = input.read()
                 if (version != 1) return@withContext ImportResult.Error("Unsupported backup version")
                 val salt = ByteArray(16)
-                if (input.read(salt) != 16) return@withContext ImportResult.WrongPassphraseOrCorrupt
+                if (!input.readFully(salt)) return@withContext ImportResult.WrongPassphraseOrCorrupt
                 val iv = ByteArray(12)
-                if (input.read(iv) != 12) return@withContext ImportResult.WrongPassphraseOrCorrupt
+                if (!input.readFully(iv)) return@withContext ImportResult.WrongPassphraseOrCorrupt
 
                 val encryptedData = input.readBytes()
                 val key = KeyDerivation.deriveKey(passphrase, salt)
@@ -140,39 +155,61 @@ object BackupHelper {
                 val decryptedData = try { cipher.doFinal(encryptedData) }
                 catch (e: Exception) { return@withContext ImportResult.WrongPassphraseOrCorrupt }
 
-                val encTemp = File(context.cacheDir, "import_enc.db")   // passphrase-keyed v3
-                encTemp.writeBytes(decryptedData)
+                val enc = File(context.cacheDir, "import_enc.db")   // passphrase-keyed v3
+                encTemp = enc
+                if (enc.exists()) enc.delete()
+                enc.writeBytes(decryptedData)
                 val bk = LockManager(context).getOrCreateBaseKey()
                 baseKey = bk
-                val outTemp = File(context.cacheDir, "import_out.db")   // base-keyed v3
-                if (outTemp.exists()) outTemp.delete()
-                outTemp.createNewFile() // Ensure file exists before ATTACH
+                val out = File(context.cacheDir, "import_out.db")   // base-keyed v3
+                outTemp = out
+                if (out.exists()) out.delete()
+                out.createNewFile() // Ensure file exists before ATTACH
 
                 CyzerNotesDatabase.closeInstance()
+                closedRoom = true
                 // Open the decrypted backup (v3) and export into a base-keyed db (also v3 via default).
-                val src = openV3(encTemp.path, key, SQLiteDatabase.OPEN_READWRITE)
+                val src = openV3(enc.path, key, SQLiteDatabase.OPEN_READWRITE)
                 try {
-                    src.rawExecSQL("ATTACH DATABASE '${outTemp.path}' AS dst KEY \"x'${bk.toHex()}'\";")
+                    src.rawExecSQL("ATTACH DATABASE '${out.path}' AS dst KEY \"x'${bk.toHex()}'\";")
                     src.rawExecSQL("SELECT sqlcipher_export('dst');")
                     src.rawExecSQL("DETACH DATABASE dst;")
                 } finally {
                     src.close()
                 }
-                encTemp.delete()
-                Log.e(TAG, "import: base-keyed export done, outSize=${outTemp.length()}")
-                if (!outTemp.exists() || outTemp.length() == 0L) {
-                    outTemp.delete(); return@withContext ImportResult.Error("Import produced empty database")
+                Log.e(TAG, "import: base-keyed export done, outSize=${out.length()}")
+                if (!out.exists() || out.length() == 0L) {
+                    return@withContext ImportResult.Error("Import produced empty database")
                 }
 
+                // Stage the replacement next to the live database, fsync it, then swap atomically.
                 val dbFile = context.getDatabasePath("cyzernotes.db")
-                if (dbFile.exists()) {
-                    File(dbFile.path + "-wal").delete()
-                    File(dbFile.path + "-shm").delete()
-                    File(dbFile.path + "-journal").delete()
-                    dbFile.delete()
+                dbFile.parentFile?.mkdirs()
+                val staged = File(dbFile.parentFile, "${dbFile.name}.importing")
+                importTemp = staged
+                if (staged.exists()) staged.delete()
+                out.inputStream().use { stream ->
+                    FileOutputStream(staged).use { output ->
+                        stream.copyTo(output)
+                        output.flush()
+                        output.fd.sync()
+                    }
                 }
-                outTemp.copyTo(dbFile, overwrite = true)
-                outTemp.delete()
+
+                File(dbFile.path + "-wal").delete()
+                File(dbFile.path + "-shm").delete()
+                File(dbFile.path + "-journal").delete()
+                try {
+                    Files.move(
+                        staged.toPath(),
+                        dbFile.toPath(),
+                        StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING
+                    )
+                } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                    Files.move(staged.toPath(), dbFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                }
+                importTemp = null // Moved into place; must not be deleted by cleanup.
                 return@withContext ImportResult.Success
             }
             ImportResult.Error("Failed to open stream")
@@ -180,13 +217,30 @@ object BackupHelper {
             Log.e(TAG, "import: EXCEPTION", e)
             ImportResult.Error(e.message ?: "Unknown error")
         } finally {
+            encTemp?.delete()
+            outTemp?.delete()
+            importTemp?.delete()
             backupKey?.let { KeyDerivation.zeroOut(it) }
             baseKey?.let { KeyDerivation.zeroOut(it) }
             KeyDerivation.zeroOut(passphrase)
+            if (closedRoom) {
+                runCatching { CyzerNotesDatabase.getInstance(context) }
+                    .onFailure { Log.w(TAG, "import: could not reopen Room", it) }
+            }
         }
     }
 
     fun triggerAppRestart(context: Context) = AppRestart.triggerAppRestart(context)
+
+    private fun java.io.InputStream.readFully(buffer: ByteArray): Boolean {
+        var offset = 0
+        while (offset < buffer.size) {
+            val read = read(buffer, offset, buffer.size - offset)
+            if (read <= 0) return false
+            offset += read
+        }
+        return true
+    }
 
     private fun ByteArray.toHex(): String = joinToString(separator = "") { "%02x".format(it) }
 }

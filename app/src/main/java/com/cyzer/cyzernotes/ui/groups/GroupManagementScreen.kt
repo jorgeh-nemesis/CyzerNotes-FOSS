@@ -102,6 +102,7 @@ fun GroupManagementScreen(onBack: () -> Unit, viewModel: GroupViewModel = viewMo
         AlertDialog(
             onDismissRequest = { groupToDelete = null },
             title = { Text(s.deleteDialogTitle, color = CyzerColors.TextPrimary, style = NoirTypography.headlineSmall) },
+            text = { Text(s.groupDeleteNotesHint, color = CyzerColors.TextSecondary, style = NoirTypography.bodyMedium) },
             confirmButton = {
                 TextButton(onClick = {
                     groupToDelete?.let { viewModel.deleteGroup(it) }

@@ -4,6 +4,22 @@ All notable changes to Cyzer Notes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Deleting a folder now moves its notes to Uncategorised in a single Room transaction instead of
+  leaving orphaned `groupId` values.
+- PIN setup now enforces digits only (4–6 digits), matching the unlock screen and README.
+- Lock screen now explains the backup-based recovery path when the PIN is forgotten.
+- Backup export/import clean up temporary files, import stages the replacement and atomically
+  swaps the database; export now restarts the app like import so screens reconnect to the
+  reopened database.
+- Migrations only ignore duplicate-column errors; other `ALTER TABLE` failures propagate.
+- Removed unused legacy `cyzernotes*` launcher resources, sample backup XML files and
+  `DbKeyProvider` migration stubs.
+- README now documents the PIN fallback to plain private preferences and the PIN/recovery rules.
+
 ## [1.0.0] - 2026-12-15
 
 ### Added
