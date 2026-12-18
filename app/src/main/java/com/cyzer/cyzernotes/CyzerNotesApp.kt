@@ -2,6 +2,7 @@ package com.cyzer.cyzernotes
 
 import android.app.Activity
 import android.app.Application
+import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import android.view.WindowManager
 import com.cyzer.cyzernotes.data.db.DbKeyProvider
@@ -21,10 +22,14 @@ class CyzerNotesApp : Application() {
 
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
-                activity.window.setFlags(
-                    WindowManager.LayoutParams.FLAG_SECURE,
-                    WindowManager.LayoutParams.FLAG_SECURE
-                )
+                val isDebuggable =
+                    applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+                if (!isDebuggable) {
+                    activity.window.setFlags(
+                        WindowManager.LayoutParams.FLAG_SECURE,
+                        WindowManager.LayoutParams.FLAG_SECURE
+                    )
+                }
             }
             override fun onActivityStarted(activity: Activity) {}
             override fun onActivityResumed(activity: Activity) {}

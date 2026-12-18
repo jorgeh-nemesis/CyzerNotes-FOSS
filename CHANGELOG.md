@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Debug builds no longer apply `FLAG_SECURE`, so screenshots and screen recordings work
+  while testing; release builds remain protected.
+
 ## [1.1.0] - 2026-12-18
 
 ### Added

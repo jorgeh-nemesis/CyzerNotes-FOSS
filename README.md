@@ -27,8 +27,9 @@ Current version: **1.1.0** (versionCode 2) · Android 8.0+ (`minSdk 26`) · `tar
   PIN itself is never stored, and the database remains SQLCipher-encrypted.
 * **Biometrics:** fingerprint unlock uses `BIOMETRIC_STRONG` and is a convenience gate over the
   PIN only. It is available only while a PIN is configured, and the PIN is always the fallback.
-* **Screen capture blocked:** `FLAG_SECURE` is applied to every activity, preventing screenshots
-  and task-switcher previews of note content.
+* **Screen capture blocked:** release builds apply `FLAG_SECURE` to every activity, preventing
+  screenshots and task-switcher previews of note content. Debug builds skip `FLAG_SECURE` so
+  screenshots and screen recordings work while testing.
 * **Backup exclusion:** Android auto-backup is disabled (`allowBackup=false`). The only backups are
   explicit, passphrase-encrypted archives created by the user.
 * **No destructive migrations:** the Room database has no destructive fallback. Schema changes are
@@ -91,7 +92,7 @@ restored on another install.
 ```
 app/src/main/java/com/cyzer/cyzernotes/
   MainActivity.kt                  Compose host, lock gate, navigation transitions
-  CyzerNotesApp.kt                 SQLCipher load, base-key loader, FLAG_SECURE lifecycle hook
+  CyzerNotesApp.kt                 SQLCipher load, base-key loader, release FLAG_SECURE hook
   data/
     db/                            Room entities, DAOs, migrations, SQLCipher factory, key provider
     model/                         Note types, priorities, sort modes, timestamp formatting
