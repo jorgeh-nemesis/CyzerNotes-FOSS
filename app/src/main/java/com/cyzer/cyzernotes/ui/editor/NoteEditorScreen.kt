@@ -961,7 +961,7 @@ private fun ReminderSheetContent(
                 onClick = { addCustom() },
                 colors = ButtonDefaults.buttonColors(containerColor = AccentGreen, contentColor = Color.Black)
             ) {
-                Text(s.reminderCustom, fontWeight = FontWeight.Bold)
+                Text(s.reminderCustom, fontWeight = FontWeight.Bold, color = Color.Black)
             }
         }
         if (error != null) {

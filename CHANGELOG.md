@@ -4,6 +4,12 @@ All notable changes to Cyzer Notes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Reminder sheet: the custom reminder button now uses black text on the green background and is labelled “Add custom” / “Adicionar personalizado”.
+
 ## [1.2.0] - 2026-12-22
 
 ### Added
