@@ -53,7 +53,8 @@ data class ChecklistEntity(
     indices = [Index("noteId")]
 )
 data class TaskEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Stable UUID, preserved across saves so reminders survive edits. */
+    @PrimaryKey val id: String,
     val noteId: String,
     val text: String,
     val description: String = "",
@@ -63,12 +64,52 @@ data class TaskEntity(
     val orderIndex: Long = 0
 )
 
+@Entity(
+    tableName = "task_reminders",
+    foreignKeys = [
+        ForeignKey(
+            entity = NoteEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["noteId"],
+            onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = TaskEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["taskId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index("noteId"), Index("taskId"), Index("triggerAt")]
+)
+data class TaskReminderEntity(
+    @PrimaryKey val id: String,
+    val taskId: String,
+    val noteId: String,
+    val triggerAt: Long,
+    val preset: String,          // ReminderPreset.name
+    val daysBefore: Int? = null,
+    val hour: Int = 9,
+    val minute: Int = 0,
+    val createdAt: Long = 0
+)
+
 data class NoteWithItems(
     @Embedded val note: NoteEntity,
     @Relation(parentColumn = "id", entityColumn = "noteId")
     val checklistItems: List<ChecklistEntity>,
     @Relation(parentColumn = "id", entityColumn = "noteId")
-    val taskItems: List<TaskEntity>
+    val taskItems: List<TaskEntity>,
+    @Relation(parentColumn = "id", entityColumn = "noteId")
+    val reminders: List<TaskReminderEntity> = emptyList()
+)
+
+/** Flat projection used by the alarm scheduler. */
+data class ReminderWithTask(
+    @Embedded val reminder: TaskReminderEntity,
+    val taskText: String,
+    val taskChecked: Boolean,
+    val noteTitle: String
 )
 
 data class NoteWithChecklist(

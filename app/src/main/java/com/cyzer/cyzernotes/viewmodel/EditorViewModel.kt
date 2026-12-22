@@ -9,7 +9,10 @@ import com.cyzer.cyzernotes.data.db.ChecklistEntity
 import com.cyzer.cyzernotes.data.db.CyzerNotesDatabase
 import com.cyzer.cyzernotes.data.db.NoteEntity
 import com.cyzer.cyzernotes.data.db.TaskEntity
+import com.cyzer.cyzernotes.data.db.TaskReminderEntity
 import com.cyzer.cyzernotes.data.model.*
+import com.cyzer.cyzernotes.reminder.ReminderScheduler
+import com.cyzer.cyzernotes.util.ReminderTimes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +55,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _saveState = MutableStateFlow(SaveState.IDLE)
     val saveState: StateFlow<SaveState> = _saveState
+
+    private var reminderSyncPending = false
 
     private data class EditorSnapshot(
         val title: String,
@@ -111,6 +116,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             existingIsDeleted = entity.isDeleted
             existingDeletedAt = entity.deletedAt
             existingOrderIndex = entity.orderIndex
+
+            val remindersByTask = noteWithItems.reminders.groupBy { it.taskId }
             when (noteType.value) {
                 NoteType.PLAIN -> plainText.value = entity.plainText ?: ""
                 NoteType.CHECKLIST -> checkItems.value = noteWithItems.checklistItems
@@ -119,7 +126,28 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     .ifEmpty { listOf(CheckItem("")) }
                 NoteType.TASK -> taskItems.value = noteWithItems.taskItems
                     .sortedBy { it.orderIndex }
-                    .map { TaskItem(it.text, it.description, it.checked, it.dueDate, it.priorityOrDefault()) }
+                    .map { task ->
+                        TaskItem(
+                            text = task.text,
+                            description = task.description,
+                            checked = task.checked,
+                            dueDate = task.dueDate,
+                            priority = task.priorityOrDefault(),
+                            id = task.id,
+                            reminders = remindersByTask[task.id].orEmpty()
+                                .map { reminder ->
+                                    TaskReminder(
+                                        id = reminder.id,
+                                        triggerAt = reminder.triggerAt,
+                                        preset = try { ReminderPreset.valueOf(reminder.preset) } catch (e: Exception) { ReminderPreset.CUSTOM },
+                                        daysBefore = reminder.daysBefore,
+                                        hour = reminder.hour,
+                                        minute = reminder.minute,
+                                    )
+                                }
+                                .sortedBy { it.triggerAt }
+                        )
+                    }
                     .ifEmpty { listOf(TaskItem("")) }
             }
             _saveState.value = SaveState.IDLE
@@ -174,6 +202,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             val taskEntities = if (snapshot.noteType == NoteType.TASK) {
                 snapshot.taskItems.mapIndexed { index, item ->
                     TaskEntity(
+                        id = item.id,
                         noteId = id,
                         text = item.text,
                         description = item.description,
@@ -185,9 +214,31 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 }
             } else emptyList()
 
-            getNoteDao().saveNoteWithItems(entity, checklistEntities, taskEntities)
+            val reminderEntities = if (snapshot.noteType == NoteType.TASK) {
+                snapshot.taskItems.flatMap { task ->
+                    task.reminders.map { reminder ->
+                        TaskReminderEntity(
+                            id = reminder.id,
+                            taskId = task.id,
+                            noteId = id,
+                            triggerAt = reminder.triggerAt,
+                            preset = reminder.preset.name,
+                            daysBefore = reminder.daysBefore,
+                            hour = reminder.hour,
+                            minute = reminder.minute,
+                            createdAt = now
+                        )
+                    }
+                }
+            } else emptyList()
+
+            getNoteDao().saveNoteWithItems(entity, checklistEntities, taskEntities, reminderEntities)
             if (isNew) _noteId.value = id
             _saveState.value = SaveState.SAVED
+            if (reminderSyncPending) {
+                reminderSyncPending = false
+                ReminderScheduler.syncNote(getApplication(), id, title.value, taskItems.value)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -220,6 +271,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     fun delete(onComplete: () -> Unit) {
         viewModelScope.launch {
             val id = _noteId.value ?: return@launch
+            ReminderScheduler.cancelForNote(getApplication(), id)
             getNoteDao().softDelete(id, System.currentTimeMillis())
             onComplete()
         }
@@ -271,19 +323,50 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun addTaskItem() { taskItems.value = taskItems.value + TaskItem("") }
-    fun updateTaskItem(index: Int, item: TaskItem) {
-        taskItems.value = taskItems.value.toMutableList().also { it[index] = item }
+    fun addTaskItem() {
+        taskItems.value = taskItems.value + TaskItem("")
     }
+
+    fun updateTaskItem(index: Int, item: TaskItem) {
+        val old = taskItems.value.getOrNull(index) ?: return
+        val next = if (old.dueDate != item.dueDate) ReminderTimes.recompute(item) else item
+        taskItems.value = taskItems.value.toMutableList().also { it[index] = next }
+        if (old.checked != next.checked || old.dueDate != next.dueDate || old.reminders != next.reminders) {
+            requestReminderSync()
+        }
+    }
+
+    fun addReminder(taskIndex: Int, reminder: TaskReminder) {
+        val task = taskItems.value.getOrNull(taskIndex) ?: return
+        updateTaskItem(taskIndex, task.copy(reminders = (task.reminders + reminder).sortedBy { it.triggerAt }))
+    }
+
+    fun removeReminder(taskIndex: Int, reminderId: String) {
+        val task = taskItems.value.getOrNull(taskIndex) ?: return
+        updateTaskItem(taskIndex, task.copy(reminders = task.reminders.filterNot { it.id == reminderId }))
+    }
+
     fun removeTaskItem(index: Int) {
         val removed = taskItems.value[index]
         lastDeletedTaskItem = index to removed
         taskItems.value = taskItems.value.toMutableList().also { if (it.size > 1) it.removeAt(index) }
+        requestReminderSync()
     }
+
     fun undoDeleteTaskItem() {
         lastDeletedTaskItem?.let { (index, item) ->
             taskItems.value = taskItems.value.toMutableList().also { it.add(index, item) }
             lastDeletedTaskItem = null
+            requestReminderSync()
         }
+    }
+
+    private fun requestReminderSync() {
+        val id = _noteId.value
+        if (id == null) {
+            reminderSyncPending = true
+            return
+        }
+        ReminderScheduler.syncNote(getApplication(), id, title.value, taskItems.value)
     }
 }

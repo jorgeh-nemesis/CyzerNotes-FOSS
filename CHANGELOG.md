@@ -4,12 +4,27 @@ All notable changes to Cyzer Notes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-22
+
+### Added
+
+- Plain-note text tools: Markdown formatting toolbar (bold, italic, strikethrough, heading,
+  bullet/numbered/checklist lists, quote, code, link), find & replace with match navigation,
+  word/character count and reading time, case/trim/sort/dedupe/blank-line transforms,
+  insert date/time, Markdown preview, auto-continuing lists and `.md` export.
+- Task reminders: multiple reminders per task, presets (on due date, 1/3/7 days before),
+  custom date/time (default 09:00), exact-alarm prompt, notification permission flow,
+  local notifications with private lock-screen visibility, tap-to-open-note deep link,
+  cancellation on completion/deletion, and rescheduling after reboot, time/timezone changes,
+  app updates, restores and backup imports.
+- Stable task IDs and a `task_reminders` table (Room migration 4 → 5).
 
 ### Changed
 
-- Debug builds no longer apply `FLAG_SECURE`, so screenshots and screen recordings work
-  while testing; release builds remain protected.
+- Editor text fields now use `TextFieldValue` so selection and IME composition survive
+  paste and external state updates. Pasting text no longer blocks typing after the last
+  character.
+- CRLF/CR input is normalized to LF; blank lines are preserved by list tools.
 
 ## [1.1.0] - 2026-12-18
 

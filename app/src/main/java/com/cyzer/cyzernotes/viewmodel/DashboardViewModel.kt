@@ -10,6 +10,7 @@ import com.cyzer.cyzernotes.data.db.GroupEntity
 import com.cyzer.cyzernotes.data.model.*
 import com.cyzer.cyzernotes.ui.dashboard.ReorderState
 import com.cyzer.cyzernotes.ui.dashboard.SelectionState
+import com.cyzer.cyzernotes.reminder.ReminderScheduler
 import com.cyzer.cyzernotes.util.SettingsManager
 import com.cyzer.cyzernotes.util.toCyzerNote
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -192,6 +193,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         val ids = _selectedIds.value.toList()
         if (ids.isEmpty()) return
         viewModelScope.launch {
+            ids.forEach { ReminderScheduler.cancelForNote(getApplication(), it) }
             getNoteDao().softDeleteBatch(ids, System.currentTimeMillis())
             _selectedIds.value = emptySet()
             onUndo(ids)
@@ -200,7 +202,10 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun restoreNotes(ids: List<String>) {
         if (ids.isEmpty()) return
-        viewModelScope.launch { getNoteDao().restoreBatch(ids) }
+        viewModelScope.launch {
+            getNoteDao().restoreBatch(ids)
+            ReminderScheduler.rescheduleAll(getApplication())
+        }
     }
 
     fun togglePin(id: String) {
@@ -217,13 +222,17 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun deleteNote(id: String, onUndo: (String) -> Unit) {
         viewModelScope.launch {
+            ReminderScheduler.cancelForNote(getApplication(), id)
             getNoteDao().softDelete(id, System.currentTimeMillis())
             onUndo(id)
         }
     }
 
     fun restoreNote(id: String) {
-        viewModelScope.launch { getNoteDao().restore(id) }
+        viewModelScope.launch {
+            getNoteDao().restore(id)
+            ReminderScheduler.rescheduleAll(getApplication())
+        }
     }
 
     fun addGroup(name: String) = viewModelScope.launch { getGroupDao().insertGroup(GroupEntity(name = name)) }

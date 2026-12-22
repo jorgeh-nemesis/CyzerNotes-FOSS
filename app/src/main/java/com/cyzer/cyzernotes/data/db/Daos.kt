@@ -53,26 +53,90 @@ interface NoteDao {
     @Query("DELETE FROM checklist_items WHERE noteId = :noteId")
     suspend fun clearChecklistItems(noteId: String)
 
-    @Query("DELETE FROM task_items WHERE noteId = :noteId")
-    suspend fun clearTaskItems(noteId: String)
-
     @Insert
     suspend fun insertChecklistItems(items: List<ChecklistEntity>)
 
-    @Insert
-    suspend fun insertTaskItems(items: List<TaskEntity>)
+    @Upsert
+    suspend fun upsertTaskItems(items: List<TaskEntity>)
+
+    @Query("DELETE FROM task_items WHERE noteId = :noteId")
+    suspend fun deleteAllTaskItems(noteId: String)
+
+    @Query("DELETE FROM task_items WHERE noteId = :noteId AND id NOT IN (:keepIds)")
+    suspend fun deleteTaskItemsNotIn(noteId: String, keepIds: List<String>)
+
+    @Upsert
+    suspend fun upsertReminders(items: List<TaskReminderEntity>)
+
+    @Query("DELETE FROM task_reminders WHERE noteId = :noteId")
+    suspend fun deleteAllReminders(noteId: String)
+
+    @Query("DELETE FROM task_reminders WHERE noteId = :noteId AND id NOT IN (:keepIds)")
+    suspend fun deleteRemindersNotIn(noteId: String, keepIds: List<String>)
+
+    @Query("SELECT * FROM task_reminders WHERE noteId = :noteId")
+    suspend fun getRemindersForNote(noteId: String): List<TaskReminderEntity>
+
+    @Query("SELECT * FROM task_reminders WHERE taskId = :taskId")
+    suspend fun getRemindersForTask(taskId: String): List<TaskReminderEntity>
+
+    @Query("SELECT * FROM task_reminders WHERE id = :id")
+    suspend fun getReminderById(id: String): TaskReminderEntity?
+
+    @Query(
+        """
+        SELECT r.*, t.text AS taskText, t.checked AS taskChecked, n.title AS noteTitle
+        FROM task_reminders r
+        INNER JOIN task_items t ON t.id = r.taskId
+        INNER JOIN notes n ON n.id = r.noteId
+        WHERE r.id = :id
+          AND n.isDeleted = 0
+          AND t.checked = 0
+        """
+    )
+    suspend fun getReminderContext(id: String): ReminderWithTask?
+
+    /**
+     * Reminders that should still fire. Joined with the task and note so the
+     * receiver has everything it needs without opening a transaction.
+     */
+    @Query(
+        """
+        SELECT r.*, t.text AS taskText, t.checked AS taskChecked, n.title AS noteTitle
+        FROM task_reminders r
+        INNER JOIN task_items t ON t.id = r.taskId
+        INNER JOIN notes n ON n.id = r.noteId
+        WHERE r.triggerAt > :now
+          AND n.isDeleted = 0
+          AND t.checked = 0
+        """
+    )
+    suspend fun getPendingReminders(now: Long): List<ReminderWithTask>
 
     @Transaction
     suspend fun saveNoteWithItems(
         note: NoteEntity,
         checklistItems: List<ChecklistEntity>,
-        taskItems: List<TaskEntity>
+        taskItems: List<TaskEntity>,
+        reminders: List<TaskReminderEntity>
     ) {
         insertNote(note)
         clearChecklistItems(note.id)
-        clearTaskItems(note.id)
         if (checklistItems.isNotEmpty()) insertChecklistItems(checklistItems)
-        if (taskItems.isNotEmpty()) insertTaskItems(taskItems)
+
+        if (taskItems.isEmpty()) {
+            deleteAllTaskItems(note.id)
+        } else {
+            deleteTaskItemsNotIn(note.id, taskItems.map { it.id })
+            upsertTaskItems(taskItems)
+        }
+
+        if (reminders.isEmpty()) {
+            deleteAllReminders(note.id)
+        } else {
+            deleteRemindersNotIn(note.id, reminders.map { it.id })
+            upsertReminders(reminders)
+        }
     }
 
     @Delete

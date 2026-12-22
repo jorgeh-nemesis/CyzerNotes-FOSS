@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.cyzer.cyzernotes.data.db.CyzerNotesDatabase
 import com.cyzer.cyzernotes.data.model.CyzerNote
+import com.cyzer.cyzernotes.reminder.ReminderScheduler
 import com.cyzer.cyzernotes.util.toCyzerNote
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,11 +23,13 @@ class TrashViewModel(application: Application) : AndroidViewModel(application) {
     fun restoreNote(noteId: String) {
         viewModelScope.launch {
             getNoteDao().restore(noteId)
+            ReminderScheduler.rescheduleAll(getApplication())
         }
     }
 
     fun deleteForever(noteId: String) {
         viewModelScope.launch {
+            ReminderScheduler.cancelForNote(getApplication(), noteId)
             val dao = getNoteDao()
             val note = dao.getNoteById(noteId) ?: return@launch
             dao.hardDeleteNote(note)
@@ -35,6 +38,8 @@ class TrashViewModel(application: Application) : AndroidViewModel(application) {
 
     fun emptyTrash() {
         viewModelScope.launch {
+            val ids = trashedNotes.value.map { it.id }
+            ids.forEach { ReminderScheduler.cancelForNote(getApplication(), it) }
             getNoteDao().emptyTrash()
         }
     }

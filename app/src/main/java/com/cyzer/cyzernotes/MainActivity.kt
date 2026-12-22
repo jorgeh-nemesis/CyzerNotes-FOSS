@@ -40,8 +40,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 
 // FragmentActivity (a ComponentActivity) is required by androidx.biometric's BiometricPrompt.
 class MainActivity : FragmentActivity() {
+    private val pendingNoteId = mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingNoteId.value = intent?.getStringExtra("note_id")
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -76,6 +79,13 @@ class MainActivity : FragmentActivity() {
                             )
                         } else {
                             val navController = rememberNavController()
+                            LaunchedEffect(pendingNoteId.value, isUnlocked) {
+                                val noteId = pendingNoteId.value
+                                if (isUnlocked && !noteId.isNullOrBlank()) {
+                                    pendingNoteId.value = null
+                                    navController.navigate("editor/$noteId")
+                                }
+                            }
                             NavHost(
                                 navController = navController,
                                 startDestination = "dashboard",
@@ -137,5 +147,11 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingNoteId.value = intent.getStringExtra("note_id")
     }
 }

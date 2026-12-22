@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.WindowManager
 import com.cyzer.cyzernotes.data.db.DbKeyProvider
 import com.cyzer.cyzernotes.data.security.LockManager
+import com.cyzer.cyzernotes.reminder.ReminderScheduler
 
 class CyzerNotesApp : Application() {
     override fun onCreate() {
@@ -19,6 +20,11 @@ class CyzerNotesApp : Application() {
         // This ensures the DB can be opened even before the UI is fully ready.
         val lockManager = LockManager(this)
         DbKeyProvider.initBaseKeyLoader { lockManager.getOrCreateBaseKey() }
+
+        // Local reminders: channel first, then rebuild alarms that survived a reboot
+        // or were lost while the app was not running.
+        ReminderScheduler.ensureChannel(this)
+        ReminderScheduler.rescheduleAll(this)
 
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {

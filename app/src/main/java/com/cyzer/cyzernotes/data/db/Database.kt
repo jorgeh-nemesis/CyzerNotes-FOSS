@@ -14,9 +14,10 @@ import net.zetetic.database.sqlcipher.SQLiteConnection
         GroupEntity::class,
         NoteEntity::class,
         ChecklistEntity::class,
-        TaskEntity::class
+        TaskEntity::class,
+        TaskReminderEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class CyzerNotesDatabase : RoomDatabase() {
@@ -54,7 +55,7 @@ abstract class CyzerNotesDatabase : RoomDatabase() {
                     "cyzernotes.db"
                 )
                     .openHelperFactory(factory)
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     // Note: Destructive migration fallback is disabled to prevent accidental data loss.
                     .addCallback(object : Callback() {
                         override fun onOpen(db: SupportSQLiteDatabase) {

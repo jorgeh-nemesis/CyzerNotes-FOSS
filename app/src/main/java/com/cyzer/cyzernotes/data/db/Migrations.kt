@@ -165,3 +165,56 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         db.execSQL("ALTER TABLE `notes_new` RENAME TO `notes`")
     }
 }
+
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // Task ids become stable UUIDs so a reminder can outlive an auto-save.
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `task_items_new` (
+                `id` TEXT NOT NULL PRIMARY KEY,
+                `noteId` TEXT NOT NULL,
+                `text` TEXT NOT NULL,
+                `description` TEXT NOT NULL,
+                `checked` INTEGER NOT NULL,
+                `dueDate` TEXT NOT NULL,
+                `priority` TEXT NOT NULL,
+                `orderIndex` INTEGER NOT NULL,
+                FOREIGN KEY(`noteId`) REFERENCES `notes`(`id`) ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            INSERT OR REPLACE INTO `task_items_new`
+                (`id`, `noteId`, `text`, `description`, `checked`, `dueDate`, `priority`, `orderIndex`)
+            SELECT lower(hex(randomblob(16))), `noteId`, `text`, `description`, `checked`, `dueDate`, `priority`, `orderIndex`
+            FROM `task_items`
+            """.trimIndent()
+        )
+        db.execSQL("DROP TABLE `task_items`")
+        db.execSQL("ALTER TABLE `task_items_new` RENAME TO `task_items`")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_task_items_noteId` ON `task_items` (`noteId`)")
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `task_reminders` (
+                `id` TEXT NOT NULL PRIMARY KEY,
+                `taskId` TEXT NOT NULL,
+                `noteId` TEXT NOT NULL,
+                `triggerAt` INTEGER NOT NULL,
+                `preset` TEXT NOT NULL,
+                `daysBefore` INTEGER,
+                `hour` INTEGER NOT NULL,
+                `minute` INTEGER NOT NULL,
+                `createdAt` INTEGER NOT NULL,
+                FOREIGN KEY(`noteId`) REFERENCES `notes`(`id`) ON DELETE CASCADE,
+                FOREIGN KEY(`taskId`) REFERENCES `task_items`(`id`) ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_task_reminders_noteId` ON `task_reminders` (`noteId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_task_reminders_taskId` ON `task_reminders` (`taskId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_task_reminders_triggerAt` ON `task_reminders` (`triggerAt`)")
+    }
+}

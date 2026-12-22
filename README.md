@@ -4,12 +4,13 @@ An offline-first Android notes app built with Kotlin and Jetpack Compose — par
 
 Cyzer Notes stores plain notes, checklists and task lists in a local encrypted database. There is no account, no sync, no cloud and no telemetry.
 
-Current version: **1.1.0** (versionCode 2) · Android 8.0+ (`minSdk 26`) · `targetSdk 37`.
+Current version: **1.2.0** (versionCode 3) · Android 8.0+ (`minSdk 26`) · `targetSdk 37`.
 
 ## Key Security Properties
 
-* **No network access:** `android.permission.INTERNET` is never declared. The only permission in
-  the app manifest is `USE_BIOMETRIC`; the merged manifest adds nothing network-related.
+* **No network access:** `android.permission.INTERNET` is never declared. The manifest uses only
+  `USE_BIOMETRIC`, `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM` and `RECEIVE_BOOT_COMPLETED`;
+  reminders are scheduled locally and nothing is sent off the device.
 * **Encryption at rest:** the whole database is SQLCipher-encrypted in SQLCipher 3 compatibility
   mode. Room never sees plaintext on disk.
 * **Key wrapping:** the database is encrypted with a random 32-byte base key generated with
@@ -65,9 +66,12 @@ restored on another install.
 * **Folders:** create, rename and delete folders, and move notes between them from the dashboard or
   the editor. Deleting a folder moves its notes to Uncategorised instead of leaving them orphaned.
 * **Three note types:**
-  * **Plain notes** with free-form text.
+  * **Plain notes** with free-form Markdown: formatting toolbar, find & replace, word/character
+    count and reading time, text transformations, date insertion, preview, auto-continuing lists
+    and `.md` export.
   * **Checklists** with checkable items and progress (`done / total`).
-  * **Tasks** with a title, description, due date and Low / Medium / High priority.
+  * **Tasks** with a title, description, due date, Low / Medium / High priority and multiple
+    local reminders (on the due date, 1/3/7 days before, or a custom date/time).
 * **Continuous auto-save:** edits are debounced by 500 ms, persisted automatically and surfaced
   through an idle / saving / saved / failed indicator. Leaving the screen flushes any pending save.
 * **Share and pin:** share a note as plain text through the system share sheet, and pin notes to
@@ -99,17 +103,22 @@ app/src/main/java/com/cyzer/cyzernotes/
     security/                      Base-key wrapping, PBKDF2 verifier, lock manager, biometrics
   ui/
     dashboard/                     Masonry grid, search/filter/sort, manual reorder, multi-select
-    editor/                        Plain / checklist / task editor with auto-save
+    editor/                        Plain / checklist / task editor with auto-save, Markdown tools
+                                   and reminder UI
     groups/                        Folder management
     trash/                         Trash, restore and permanent delete
     lock/                          PIN and biometric unlock screen
     settings/                      PIN, biometrics and encrypted backup dialogs
-    components/                    Wordmark, filter tags, locale and PIN icons
+    components/                    Wordmark, filter tags, locale and PIN icons, CyzerTextField
+    reminder/                      AlarmManager scheduler, notification and reschedule receivers
     theme/                         Cyzer palette, shapes and typography
   util/
     AppStrings.kt                  English and pt-BR string tables
     BackupHelper.kt                CNB1 export/import (PBKDF2 + AES-GCM + SQLCipher)
     SettingsManager.kt             Persisted sort preference
+    PlainTextTools.kt              Markdown helpers, find/replace and text transformations
+    MarkdownRenderer.kt            Dependency-free preview renderer
+    ReminderTimes.kt               Reminder date/time presets and recomputation
     LanguageManager.kt             Runtime locale selection
     MarkdownPreview.kt             Plain-text preview stripping
     AppRestart.kt                  Restart after a successful restore
@@ -150,9 +159,10 @@ Import and export use the Android system document picker, so no storage permissi
 Host-side tests cover dashboard selection state (toggle, pruning stale ids and clearing), manual
 reorder helpers (swap semantics and keeping hidden notes in their slots), and PBKDF2 key
 derivation (determinism, salt and secret separation, salt lengths and zeroing).
-Drag-and-drop reordering was verified on-device; backup export/import, the wrong-passphrase path
-and the file-picker flow were also verified on-device. There is no automated Android
-instrumentation suite yet.
+Unit tests also cover plain-text tools and reminder date/time math. A Compose instrumentation
+test for appending text after a paste lives in `app/src/androidTest`. Drag-and-drop reordering,
+backup export/import, the wrong-passphrase path and the file-picker flow were verified on-device
+in earlier releases.
 
 ## Icons
 
@@ -166,8 +176,7 @@ The **Cyzer Suite Icons** source SVGs for this app live in
 
 The latest signed APK is published on GitHub Releases:
 
-* [Cyzer Notes v1.1.0](https://github.com/jorgeh-nemesis/CyzerNotes-FOSS/releases/latest)
-* Asset: `CyzerNotes-v1.1.0.apk`
+* [Latest Cyzer Notes release](https://github.com/jorgeh-nemesis/CyzerNotes-FOSS/releases/latest)
 
 Cyzer Notes requires Android 8.0 or newer (`minSdk 26`). If you previously
 installed a debug build, uninstall it before installing the release APK;
