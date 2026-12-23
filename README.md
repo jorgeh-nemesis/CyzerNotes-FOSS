@@ -4,7 +4,7 @@ An offline-first Android notes app built with Kotlin and Jetpack Compose — par
 
 Cyzer Notes stores plain notes, checklists and task lists in a local encrypted database. There is no account, no sync, no cloud and no telemetry.
 
-Current version: **1.2.0** (versionCode 3) · Android 8.0+ (`minSdk 26`) · `targetSdk 37`.
+Current version: **1.3.0** (versionCode 4) · Android 8.0+ (`minSdk 26`) · `targetSdk 37`.
 
 ## Key Security Properties
 
@@ -66,9 +66,9 @@ restored on another install.
 * **Folders:** create, rename and delete folders, and move notes between them from the dashboard or
   the editor. Deleting a folder moves its notes to Uncategorised instead of leaving them orphaned.
 * **Three note types:**
-  * **Plain notes** with free-form Markdown: formatting toolbar, find & replace, word/character
-    count and reading time, text transformations, date insertion, preview, auto-continuing lists
-    and `.md` export.
+  * **Plain notes** with free-form Markdown: formatting toolbar in a bottom dock above the
+    keyboard, find & replace, single-step undo/redo, word/character count and reading time,
+    text transformations, date insertion, preview, auto-continuing lists and `.md` export.
   * **Checklists** with checkable items and progress (`done / total`).
   * **Tasks** with a title, description, due date, Low / Medium / High priority and multiple
     local reminders (on the due date, 1/3/7 days before, or a custom date/time).
@@ -103,8 +103,8 @@ app/src/main/java/com/cyzer/cyzernotes/
     security/                      Base-key wrapping, PBKDF2 verifier, lock manager, biometrics
   ui/
     dashboard/                     Masonry grid, search/filter/sort, manual reorder, multi-select
-    editor/                        Plain / checklist / task editor with auto-save, Markdown tools
-                                   and reminder UI
+    editor/                        Plain / checklist / task editor with auto-save, Markdown tools,
+                                   bottom dock with single-step undo/redo and reminder UI
     groups/                        Folder management
     trash/                         Trash, restore and permanent delete
     lock/                          PIN and biometric unlock screen
@@ -159,7 +159,8 @@ Import and export use the Android system document picker, so no storage permissi
 Host-side tests cover dashboard selection state (toggle, pruning stale ids and clearing), manual
 reorder helpers (swap semantics and keeping hidden notes in their slots), and PBKDF2 key
 derivation (determinism, salt and secret separation, salt lengths and zeroing).
-Unit tests also cover plain-text tools and reminder date/time math. A Compose instrumentation
+Unit tests also cover plain-text tools, plain-note undo/redo history and input classification,
+and reminder date/time math. A Compose instrumentation
 test for appending text after a paste lives in `app/src/androidTest`. Drag-and-drop reordering,
 backup export/import, the wrong-passphrase path and the file-picker flow were verified on-device
 in earlier releases.
@@ -207,7 +208,7 @@ Verify a download:
 
 ```bash
 sha256sum -c SHA256SUMS.txt
-apksigner verify --print-certs CyzerNotes-v1.1.0.apk
+apksigner verify --print-certs CyzerNotes-v1.3.0.apk
 ```
 
 The certificate digest printed by `apksigner` must match the fingerprint above.
