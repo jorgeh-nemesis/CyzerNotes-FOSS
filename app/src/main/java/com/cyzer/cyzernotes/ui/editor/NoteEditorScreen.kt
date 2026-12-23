@@ -36,9 +36,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -122,6 +126,24 @@ fun NoteEditorScreen(
         if (noteId != null) viewModel.loadNote(noteId) else viewModel.startNew(folderId)
     }
 
+    val plainState = remember { PlainEditorState("") }
+
+    val plainExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/markdown")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(plainState.value.text) }
+            }.onFailure { scope.launch { snackbarHostState.showSnackbar(s.toolExportFailed) } }
+        }
+    }
+
+    LaunchedEffect(plainText, noteType) {
+        if (noteType == NoteType.PLAIN && plainState.value.text != plainText) {
+            plainState.value = plainState.value.copy(text = plainText, selection = TextRange(plainText.length))
+        }
+    }
+
     LaunchedEffect(showReminderSheet) {
         if (!showReminderSheet) return@LaunchedEffect
         ReminderScheduler.ensureChannel(context)
@@ -139,9 +161,27 @@ fun NoteEditorScreen(
     val exitAndFlush: () -> Unit = { viewModel.flushSave(onSave) }
     BackHandler(onBack = exitAndFlush)
 
+    fun exportPlainNote() {
+        val name = (plainState.value.text.lineSequence().firstOrNull().orEmpty().ifBlank { "cyzer-note" })
+            .replace(Regex("[^a-zA-Z0-9-_ ]"), "")
+            .trim()
+            .ifBlank { "cyzer-note" }
+        plainExportLauncher.launch("$name.md")
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = BlackCanvas,
+        bottomBar = {
+            if (noteType == NoteType.PLAIN) {
+                PlainEditorDock(
+                    state = plainState,
+                    s = s,
+                    onTextChange = { viewModel.plainText.value = it },
+                    onExport = { exportPlainNote() },
+                )
+            }
+        },
         topBar = {
             Column(modifier = Modifier.statusBarsPadding()) {
                 Row(
@@ -195,7 +235,9 @@ fun NoteEditorScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .imePadding()
+                // The plain-note dock sits in the Scaffold bottomBar and already
+                // includes the IME inset, so adding imePadding here would double it.
+                .then(if (noteType == NoteType.PLAIN) Modifier else Modifier.imePadding())
                 .padding(16.dp)
                 .verticalScroll(rememberScrollState())
         ) {
@@ -228,10 +270,9 @@ fun NoteEditorScreen(
 
             when (noteType) {
                 NoteType.PLAIN -> PlainNoteEditor(
-                    text = plainText,
+                    state = plainState,
                     onTextChange = { viewModel.plainText.value = it },
                     s = s,
-                    onExportError = { scope.launch { snackbarHostState.showSnackbar(s.toolExportFailed) } },
                 )
                 NoteType.CHECKLIST -> {
                     checkItems.forEachIndexed { index, item ->
@@ -443,116 +484,73 @@ fun NoteEditorScreen(
     }
 }
 
-@Composable
-private fun PlainNoteEditor(
-    text: String,
-    onTextChange: (String) -> Unit,
-    s: AppStrings,
-    onExportError: () -> Unit,
-) {
-    val context = LocalContext.current
-    val focusRequester = remember { FocusRequester() }
-    var value by remember { mutableStateOf(TextFieldValue(text)) }
-    var findOpen by remember { mutableStateOf(false) }
-    var findQuery by remember { mutableStateOf("") }
-    var replaceQuery by remember { mutableStateOf("") }
-    var matchCase by remember { mutableStateOf(false) }
-    var matchIndex by remember { mutableIntStateOf(0) }
-    var previewOpen by remember { mutableStateOf(false) }
-    var showMore by remember { mutableStateOf(false) }
+@Stable
+private class PlainEditorState(initialText: String) {
+    val focusRequester = FocusRequester()
+    var value by mutableStateOf(TextFieldValue(initialText))
+    var findOpen by mutableStateOf(false)
+    var findQuery by mutableStateOf("")
+    var replaceQuery by mutableStateOf("")
+    var matchCase by mutableStateOf(false)
+    var matchIndex by mutableIntStateOf(0)
+    var previewOpen by mutableStateOf(false)
+    var showMore by mutableStateOf(false)
 
-    LaunchedEffect(text) {
-        if (value.text != text) value = value.copy(text = text, selection = TextRange(text.length))
-    }
-
-    val matches = remember(value.text, findQuery, matchCase) {
+    val matches: List<IntRange> by derivedStateOf {
         PlainTextTools.findMatches(value.text, findQuery, matchCase)
     }
 
-    fun apply(edit: TextEdit) {
+    val activeMatchIndex: Int
+        get() = if (matches.isEmpty()) -1 else matchIndex.coerceIn(0, matches.lastIndex)
+
+    fun apply(edit: TextEdit, onTextChange: (String) -> Unit) {
         value = TextFieldValue(edit.text, TextRange(edit.selectionStart, edit.selectionEnd))
         onTextChange(edit.text)
         focusRequester.requestFocus()
     }
 
-    fun selStart() = value.selection.min
-    fun selEnd() = value.selection.max
-
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("text/markdown")
-    ) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(value.text) }
-            }.onFailure { onExportError() }
-        }
-    }
-
     fun goToMatch(delta: Int) {
-        if (matches.isEmpty()) return
-        matchIndex = ((matchIndex + delta) % matches.size + matches.size) % matches.size
-        val range = matches[matchIndex]
+        val all = matches
+        if (all.isEmpty()) return
+        matchIndex = ((matchIndex + delta) % all.size + all.size) % all.size
+        val range = all[matchIndex]
         value = value.copy(selection = TextRange(range.first, range.last + 1))
     }
 
+    fun replaceAll(onTextChange: (String) -> Unit) {
+        if (findQuery.isEmpty()) return
+        val next = PlainTextTools.replaceAll(value.text, findQuery, replaceQuery, matchCase)
+        value = TextFieldValue(next, TextRange(next.length))
+        onTextChange(next)
+        matchIndex = 0
+    }
+}
+
+@Composable
+private fun PlainNoteEditor(
+    state: PlainEditorState,
+    onTextChange: (String) -> Unit,
+    s: AppStrings,
+) {
+    val value = state.value
+
     Column(modifier = Modifier.fillMaxWidth()) {
-        TextToolsBar(
-            s = s,
-            apply = ::apply,
-            value = value,
-            findOpen = findOpen,
-            onFindOpen = { findOpen = true },
-            onPreview = { previewOpen = true },
-            onExport = {
-                val name = (value.text.lineSequence().firstOrNull().orEmpty().ifBlank { "cyzer-note" })
-                    .replace(Regex("[^a-zA-Z0-9-_ ]"), "")
-                    .trim()
-                    .ifBlank { "cyzer-note" }
-                exportLauncher.launch("$name.md")
-            },
-            showMore = showMore,
-            onMoreChange = { showMore = it },
-        )
-
-        if (findOpen) {
-            FindReplacePanel(
-                s = s,
-                query = findQuery,
-                replace = replaceQuery,
-                matchCase = matchCase,
-                matchCount = matches.size,
-                onQueryChange = { findQuery = it; matchIndex = 0 },
-                onReplaceChange = { replaceQuery = it },
-                onMatchCaseChange = { matchCase = it; matchIndex = 0 },
-                onPrevious = { goToMatch(-1) },
-                onNext = { goToMatch(1) },
-                onReplaceAll = {
-                    if (findQuery.isNotEmpty()) {
-                        val next = PlainTextTools.replaceAll(value.text, findQuery, replaceQuery, matchCase)
-                        value = TextFieldValue(next, TextRange(next.length))
-                        onTextChange(next)
-                    }
-                },
-                onClose = { findOpen = false },
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-
         BasicTextField(
             value = value,
             onValueChange = { next ->
                 val normalized = next.copy(text = next.text.replace("\r\n", "\n").replace('\r', '\n'))
                 val auto = PlainTextTools.autoContinueList(value.text, normalized.text)
                 val resolved = if (auto != null) TextFieldValue(auto.text, TextRange(auto.selectionStart, auto.selectionEnd)) else normalized
-                value = resolved
+                state.value = resolved
                 onTextChange(resolved.text)
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .focusRequester(focusRequester),
+                .focusRequester(state.focusRequester),
             textStyle = NoirTypography.bodyLarge.copy(color = TextPrimary, lineHeight = 24.sp),
             cursorBrush = SolidColor(AccentGreen),
-            visualTransformation = if (findQuery.isBlank()) VisualTransformation.None else MatchHighlightTransformation(findQuery, matchCase),
+            visualTransformation = if (!state.findOpen || state.findQuery.isBlank()) VisualTransformation.None
+            else MatchHighlightTransformation(state.findQuery, state.matchCase, state.activeMatchIndex),
             decorationBox = { inner ->
                 if (value.text.isEmpty()) {
                     Text(s.editorPlainPlaceholder, style = NoirTypography.bodyLarge, color = TextDescription)
@@ -569,9 +567,9 @@ private fun PlainNoteEditor(
         )
     }
 
-    if (previewOpen) {
+    if (state.previewOpen) {
         AlertDialog(
-            onDismissRequest = { previewOpen = false },
+            onDismissRequest = { state.previewOpen = false },
             title = { Text(s.toolPreview, color = TextPrimary, style = NoirTypography.headlineSmall) },
             text = {
                 Box(
@@ -588,11 +586,59 @@ private fun PlainNoteEditor(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { previewOpen = false }) { Text(s.toolClose, color = AccentGreen) }
+                TextButton(onClick = { state.previewOpen = false }) { Text(s.toolClose, color = AccentGreen) }
             },
             containerColor = CyzerColors.SurfaceElevated,
             shape = RoundedCornerShape(24.dp)
         )
+    }
+}
+
+/**
+ * Bottom dock for plain notes. It sits above the keyboard (or the navigation
+ * bar when the keyboard is hidden) so the selection action bar never covers
+ * the formatting tools. While find & replace is open it takes the dock's place
+ * instead of stacking above the formatting row.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlainEditorDock(
+    state: PlainEditorState,
+    s: AppStrings,
+    onTextChange: (String) -> Unit,
+    onExport: () -> Unit,
+) {
+    val imeVisible = WindowInsets.isImeVisible
+    Surface(color = CyzerColors.Surface) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+        ) {
+            HorizontalDivider(color = StructuralDivider, thickness = 0.5.dp)
+            if (state.findOpen) {
+                FindReplacePanel(
+                    s = s,
+                    state = state,
+                    onTextChange = onTextChange,
+                    onClose = {
+                        state.findOpen = false
+                        if (imeVisible) state.focusRequester.requestFocus()
+                    },
+                )
+            } else {
+                TextToolsBar(
+                    s = s,
+                    apply = { edit -> state.apply(edit, onTextChange) },
+                    value = state.value,
+                    onFindOpen = { state.findOpen = true },
+                    onPreview = { state.previewOpen = true },
+                    onExport = onExport,
+                    showMore = state.showMore,
+                    onMoreChange = { state.showMore = it },
+                )
+            }
+        }
     }
 }
 
@@ -601,7 +647,6 @@ private fun TextToolsBar(
     s: AppStrings,
     apply: (TextEdit) -> Unit,
     value: TextFieldValue,
-    findOpen: Boolean,
     onFindOpen: () -> Unit,
     onPreview: () -> Unit,
     onExport: () -> Unit,
@@ -613,21 +658,37 @@ private fun TextToolsBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+            .height(50.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ToolButton(Icons.Outlined.FormatBold, s.toolBold) { apply(PlainTextTools.wrap(value.text, start, end, "**")) }
-        ToolButton(Icons.Outlined.FormatItalic, s.toolItalic) { apply(PlainTextTools.wrap(value.text, start, end, "*")) }
-        ToolButton(Icons.Outlined.StrikethroughS, s.toolStrike) { apply(PlainTextTools.wrap(value.text, start, end, "~~")) }
-        ToolButton(Icons.Outlined.Title, s.toolHeading) { apply(PlainTextTools.heading(value.text, start, end)) }
-        ToolButton(Icons.Outlined.FormatListBulleted, s.toolBullet) { apply(PlainTextTools.bullet(value.text, start, end)) }
-        ToolButton(Icons.Outlined.FormatListNumbered, s.toolNumbered) { apply(PlainTextTools.numbered(value.text, start, end)) }
-        ToolButton(Icons.Outlined.Checklist, s.toolChecklist) { apply(PlainTextTools.checklist(value.text, start, end)) }
-        ToolButton(Icons.Outlined.FormatQuote, s.toolQuote) { apply(PlainTextTools.quote(value.text, start, end)) }
-        ToolButton(Icons.Outlined.Code, s.toolCode) { apply(PlainTextTools.wrap(value.text, start, end, "\u0060")) }
-        ToolButton(Icons.Outlined.Link, s.toolLink) { apply(PlainTextTools.link(value.text, start, end)) }
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .horizontalScroll(rememberScrollState())
+                .padding(start = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ToolButton(Icons.Outlined.FormatBold, s.toolBold) { apply(PlainTextTools.wrap(value.text, start, end, "**")) }
+            ToolButton(Icons.Outlined.FormatItalic, s.toolItalic) { apply(PlainTextTools.wrap(value.text, start, end, "*")) }
+            ToolButton(Icons.Outlined.StrikethroughS, s.toolStrike) { apply(PlainTextTools.wrap(value.text, start, end, "~~")) }
+            ToolButton(Icons.Outlined.Title, s.toolHeading) { apply(PlainTextTools.heading(value.text, start, end)) }
+            ToolButton(Icons.Outlined.FormatListBulleted, s.toolBullet) { apply(PlainTextTools.bullet(value.text, start, end)) }
+            ToolButton(Icons.Outlined.FormatListNumbered, s.toolNumbered) { apply(PlainTextTools.numbered(value.text, start, end)) }
+            ToolButton(Icons.Outlined.Checklist, s.toolChecklist) { apply(PlainTextTools.checklist(value.text, start, end)) }
+            ToolButton(Icons.Outlined.FormatQuote, s.toolQuote) { apply(PlainTextTools.quote(value.text, start, end)) }
+            ToolButton(Icons.Outlined.Code, s.toolCode) { apply(PlainTextTools.wrap(value.text, start, end, "\u0060")) }
+            ToolButton(Icons.Outlined.Link, s.toolLink) { apply(PlainTextTools.link(value.text, start, end)) }
+        }
+        // Search and More stay pinned so find & replace is always one tap away
+        // even though the formatting icons scroll horizontally.
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .height(20.dp)
+                .background(CyzerColors.Outline)
+        )
         ToolButton(Icons.Outlined.Search, s.toolFindReplace) { onFindOpen() }
         Box {
             ToolButton(Icons.Outlined.MoreVert, s.toolMore) { onMoreChange(true) }
@@ -682,7 +743,7 @@ private fun TextToolsBar(
 }
 
 @Composable
-private fun ToolButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+private fun ToolButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(42.dp)) {
         Icon(icon, contentDescription = label, tint = TextPrimary, modifier = Modifier.size(20.dp))
     }
@@ -691,109 +752,343 @@ private fun ToolButton(icon: androidx.compose.ui.graphics.vector.ImageVector, la
 @Composable
 private fun FindReplacePanel(
     s: AppStrings,
-    query: String,
-    replace: String,
-    matchCase: Boolean,
-    matchCount: Int,
-    onQueryChange: (String) -> Unit,
-    onReplaceChange: (String) -> Unit,
-    onMatchCaseChange: (Boolean) -> Unit,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-    onReplaceAll: () -> Unit,
+    state: PlainEditorState,
+    onTextChange: (String) -> Unit,
     onClose: () -> Unit,
 ) {
+    val matches = state.matches
+    val activeIndex = state.activeMatchIndex
+    val findFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        findFocusRequester.requestFocus()
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(CyzerColors.SurfaceElevated)
-            .border(1.dp, CyzerColors.Outline, RoundedCornerShape(14.dp))
-            .padding(10.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQueryChange,
+            DockTextField(
+                value = state.findQuery,
+                onValueChange = {
+                    state.findQuery = it
+                    state.matchIndex = 0
+                },
+                placeholder = s.toolFind,
+                leadingIcon = Icons.Outlined.Search,
+                focusRequester = findFocusRequester,
                 modifier = Modifier.weight(1f),
-                singleLine = true,
-                label = { Text(s.toolFind) },
-                textStyle = NoirTypography.bodyMedium,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AccentGreen,
-                    unfocusedBorderColor = CyzerColors.Outline,
-                    focusedTextColor = TextPrimary,
-                    unfocusedTextColor = TextPrimary,
-                    focusedLabelColor = AccentGreen,
-                    unfocusedLabelColor = TextDescription,
-                )
+                trailing = {
+                    if (state.findQuery.isNotBlank()) {
+                        MatchCounterBadge(
+                            position = activeIndex + 1,
+                            total = matches.size,
+                            noMatchesLabel = s.toolNoMatches,
+                        )
+                    }
+                },
             )
-            IconButton(onClick = onClose) {
-                Icon(Icons.Outlined.Close, contentDescription = s.toolClose, tint = TextDescription)
+            Spacer(modifier = Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button, onClick = onClose),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Close,
+                    contentDescription = s.toolClose,
+                    tint = TextDescription,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
+
         Spacer(modifier = Modifier.height(6.dp))
-        OutlinedTextField(
-            value = replace,
-            onValueChange = onReplaceChange,
+
+        DockTextField(
+            value = state.replaceQuery,
+            onValueChange = { state.replaceQuery = it },
+            placeholder = s.toolReplace,
+            leadingIcon = Icons.Outlined.FindReplace,
             modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text(s.toolReplace) },
-            textStyle = NoirTypography.bodyMedium,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = AccentGreen,
-                unfocusedBorderColor = CyzerColors.Outline,
-                focusedTextColor = TextPrimary,
-                unfocusedTextColor = TextPrimary,
-                focusedLabelColor = AccentGreen,
-                unfocusedLabelColor = TextDescription,
-            )
         )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = if (query.isBlank()) "" else "$matchCount",
-                style = NoirTypography.labelSmall,
-                color = TextDescription,
-                modifier = Modifier.weight(1f)
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                MatchCaseToggle(
+                    checked = state.matchCase,
+                    label = s.toolMatchCase,
+                    onCheckedChange = {
+                        state.matchCase = it
+                        state.matchIndex = 0
+                    },
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            MatchNavigator(
+                canNavigate = matches.isNotEmpty(),
+                previousLabel = s.toolPrevious,
+                nextLabel = s.toolNext,
+                onPrevious = { state.goToMatch(-1) },
+                onNext = { state.goToMatch(1) },
             )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        ReplaceAllButton(
+            label = s.toolReplaceAll,
+            enabled = matches.isNotEmpty(),
+            onClick = { state.replaceAll(onTextChange) },
+        )
+    }
+}
+
+@Composable
+private fun DockTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    leadingIcon: ImageVector,
+    modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val borderColor by animateColorAsState(
+        targetValue = if (focused) AccentGreen else CyzerColors.Outline,
+        animationSpec = tween(140),
+        label = "dockFieldBorder"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (focused) AccentGreen else TextDescription,
+        animationSpec = tween(140),
+        label = "dockFieldIcon"
+    )
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier
+            .heightIn(min = 42.dp)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged { focused = it.isFocused },
+        singleLine = true,
+        textStyle = NoirTypography.bodyMedium.copy(color = TextPrimary, fontWeight = FontWeight.Medium),
+        cursorBrush = SolidColor(AccentGreen),
+        decorationBox = { innerTextField ->
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .toggleable(value = matchCase, onValueChange = onMatchCaseChange)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .fillMaxWidth()
+                    .heightIn(min = 42.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(CyzerColors.SurfaceElevated)
+                    .border(1.dp, borderColor, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Checkbox(
-                    checked = matchCase,
-                    onCheckedChange = null,
-                    colors = CheckboxDefaults.colors(checkedColor = AccentGreen, uncheckedColor = TextDescription)
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(17.dp)
                 )
-                Text(s.toolMatchCase, style = NoirTypography.labelSmall, color = TextDescription)
-            }
-            IconButton(onClick = onPrevious, enabled = matchCount > 0) {
-                Icon(Icons.Outlined.KeyboardArrowUp, contentDescription = s.toolPrevious, tint = if (matchCount > 0) AccentGreen else TextDescription)
-            }
-            IconButton(onClick = onNext, enabled = matchCount > 0) {
-                Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = s.toolNext, tint = if (matchCount > 0) AccentGreen else TextDescription)
-            }
-            TextButton(onClick = onReplaceAll, enabled = query.isNotEmpty()) {
-                Text(s.toolReplaceAll, color = AccentGreen, style = NoirTypography.labelSmall)
+                Spacer(modifier = Modifier.width(8.dp))
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            style = NoirTypography.bodyMedium,
+                            color = TextDescription,
+                            maxLines = 1
+                        )
+                    }
+                    innerTextField()
+                }
+                if (trailing != null) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    trailing()
+                }
             }
         }
+    )
+}
+
+@Composable
+private fun MatchCounterBadge(position: Int, total: Int, noMatchesLabel: String) {
+    val hasMatches = total > 0
+    val label = if (hasMatches) "$position/$total" else "0/0"
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (hasMatches) CyzerColors.AccentSoft else CyzerColors.Danger.copy(alpha = 0.12f))
+            .clearAndSetSemantics { contentDescription = if (hasMatches) label else noMatchesLabel }
+            .padding(horizontal = 6.dp, vertical = 2.dp)
+    ) {
+        Text(
+            text = label,
+            style = NoirTypography.labelSmall.copy(
+                fontSize = 10.sp,
+                letterSpacing = 0.2.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (hasMatches) AccentGreen else CyzerColors.Danger
+            ),
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun MatchCaseToggle(
+    checked: Boolean,
+    label: String,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val contentColor by animateColorAsState(
+        targetValue = if (checked) AccentGreen else TextDescription,
+        animationSpec = tween(140),
+        label = "matchCaseContent"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (checked) AccentGreen.copy(alpha = 0.55f) else CyzerColors.Outline,
+        animationSpec = tween(140),
+        label = "matchCaseBorder"
+    )
+    Row(
+        modifier = Modifier
+            .heightIn(min = 36.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (checked) CyzerColors.AccentSoft else CyzerColors.SurfaceElevated)
+            .border(1.dp, borderColor, RoundedCornerShape(10.dp))
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
+            .padding(horizontal = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "Aa",
+            style = NoirTypography.labelMedium.copy(
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.2.sp,
+                color = contentColor
+            ),
+            maxLines = 1
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = label,
+            style = NoirTypography.labelMedium.copy(color = contentColor),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+    }
+}
+
+@Composable
+private fun MatchNavigator(
+    canNavigate: Boolean,
+    previousLabel: String,
+    nextLabel: String,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .height(36.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(CyzerColors.SurfaceElevated)
+            .border(1.dp, CyzerColors.Outline, RoundedCornerShape(10.dp)),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        NavigateButton(Icons.Outlined.KeyboardArrowUp, previousLabel, canNavigate, onPrevious)
+        Box(modifier = Modifier.width(1.dp).height(18.dp).background(CyzerColors.Outline))
+        NavigateButton(Icons.Outlined.KeyboardArrowDown, nextLabel, canNavigate, onNext)
+    }
+}
+
+@Composable
+private fun NavigateButton(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(width = 38.dp, height = 36.dp)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (enabled) AccentGreen else CyzerColors.TextMuted.copy(alpha = 0.35f),
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun ReplaceAllButton(
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val borderColor by animateColorAsState(
+        targetValue = if (enabled) AccentGreen.copy(alpha = 0.5f) else CyzerColors.Outline,
+        animationSpec = tween(140),
+        label = "replaceAllBorder"
+    )
+    val contentColor = if (enabled) AccentGreen else CyzerColors.TextMuted.copy(alpha = 0.55f)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 38.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (enabled) CyzerColors.AccentSoft else CyzerColors.SurfaceElevated)
+            .border(1.dp, borderColor, RoundedCornerShape(10.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.FindReplace,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = label,
+            style = NoirTypography.labelLarge.copy(
+                fontWeight = FontWeight.SemiBold,
+                color = contentColor
+            ),
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 
 private class MatchHighlightTransformation(
     private val query: String,
     private val matchCase: Boolean,
+    private val activeIndex: Int,
 ) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val ranges = PlainTextTools.findMatches(text.text, query, matchCase)
         if (ranges.isEmpty()) return TransformedText(text, OffsetMapping.Identity)
         val highlighted = buildAnnotatedString {
             append(text)
-            ranges.forEach { range ->
-                addStyle(SpanStyle(background = AccentGreen.copy(alpha = 0.20f)), range.first, range.last + 1)
+            ranges.forEachIndexed { index, range ->
+                val alpha = if (index == activeIndex) 0.42f else 0.18f
+                addStyle(SpanStyle(background = AccentGreen.copy(alpha = alpha)), range.first, range.last + 1)
             }
         }
         return TransformedText(highlighted, OffsetMapping.Identity)

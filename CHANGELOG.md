@@ -12,9 +12,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Inter is the primary face (headings, body, buttons, labels) and JetBrains Mono is the
   secondary face (wordmark, progress counters, metadata and Markdown code), in weights
   400–700. Both are SIL OFL 1.1 and ship with their license texts.
+- Plain-note formatting tools moved into a bottom dock that stays above the keyboard, with
+  Search and More pinned on the right. Find & replace takes the dock's place while open
+  instead of stacking above the formatting row.
+- Find & replace redesigned: compact focused fields, a `1/7` match counter badge, a
+  match-case pill, grouped previous/next arrows, an active-match highlight, and a
+  full-width “Substituir tudo” action. Closing the panel returns focus to the note.
+- MainActivity now uses `adjustResize` so Compose handles IME insets instead of the system
+  panning the window when the keyboard opens.
 
 ### Fixed
 
+- “Substituir tudo” no longer wraps onto three lines on narrow screens and is disabled when
+  there are no matches.
+- The system text-selection popup no longer covers the plain-note formatting toolbar.
 - Reminder sheet: the custom reminder button now uses black text on the green background and is labelled “Add custom” / “Adicionar personalizado”.
 
 ## [1.2.0] - 2026-12-22
