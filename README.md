@@ -111,7 +111,7 @@ app/src/main/java/com/cyzer/cyzernotes/
     settings/                      PIN, biometrics and encrypted backup dialogs
     components/                    Wordmark, filter tags, locale and PIN icons, CyzerTextField
     reminder/                      AlarmManager scheduler, notification and reschedule receivers
-    theme/                         Cyzer palette, shapes and typography
+    theme/                         Cyzer palette, shapes, typography and bundled brand fonts
   util/
     AppStrings.kt                  English and pt-BR string tables
     BackupHelper.kt                CNB1 export/import (PBKDF2 + AES-GCM + SQLCipher)
@@ -171,6 +171,20 @@ The **Cyzer Suite Icons** source SVGs for this app live in
 
 * `cyzer-notes-dark.svg` — dark variant used by the launcher icons
 * `cyzer-notes-transparent.svg` — transparent-background variant
+
+## Typography
+
+The app bundles the Cyzer identity v3.0 typefaces in `app/src/main/res/font/`
+instead of relying on system fonts:
+
+* **Inter** — primary face for titles, body copy, captions and buttons
+* **JetBrains Mono** — secondary face for the wordmark, counters, versions, metadata and
+  Markdown code
+
+Weights 400, 500, 600 and 700 of both families are bundled. `ui/theme/Fonts.kt` declares the
+Compose families and `ui/theme/Theme.kt` maps every Material 3 text style. Both fonts are
+licensed under the SIL Open Font License 1.1; the license texts ship in
+`app/src/main/assets/fonts/`.
 
 ## Download
 

@@ -9,7 +9,6 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,14 +71,21 @@ private val ObsidianColorScheme = darkColorScheme(
     onError            = Color.Black
 )
 
+private val MaterialDefaults = Typography()
+
 /**
- * Sans-serif carries headings and body copy; monospace is reserved for the
- * wordmark, counters, and credential-like metadata so the app keeps its
- * "noir" character without feeling like a terminal.
+ * Cyzer identity v3.0: Inter carries headings and body copy; JetBrains Mono
+ * is reserved for the wordmark, counters, credential-like metadata and code
+ * so the app keeps its "noir" character without feeling like a terminal.
+ * Every Material style is mapped so no component falls back to Roboto.
  */
 val NoirTypography = Typography(
+    displayLarge = MaterialDefaults.displayLarge.copy(fontFamily = InterFontFamily),
+    displayMedium = MaterialDefaults.displayMedium.copy(fontFamily = InterFontFamily),
+    displaySmall = MaterialDefaults.displaySmall.copy(fontFamily = InterFontFamily),
+    headlineLarge = MaterialDefaults.headlineLarge.copy(fontFamily = InterFontFamily),
     headlineMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 26.sp,
         lineHeight = 32.sp,
@@ -87,56 +93,58 @@ val NoirTypography = Typography(
         color = CyzerColors.TextPrimary
     ),
     headlineSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 17.sp,
         lineHeight = 22.sp,
         letterSpacing = 0.sp,
         color = CyzerColors.TextPrimary
     ),
+    titleLarge = MaterialDefaults.titleLarge.copy(fontFamily = InterFontFamily),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.1.sp,
         color = CyzerColors.TextPrimary
     ),
+    titleSmall = MaterialDefaults.titleSmall.copy(fontFamily = InterFontFamily),
     bodyLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
         lineHeight = 22.sp,
         color = CyzerColors.TextPrimary
     ),
     bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         color = CyzerColors.TextPrimary
     ),
     bodySmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 17.sp,
         color = CyzerColors.TextSecondary
     ),
     labelLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 13.sp,
         letterSpacing = 0.1.sp
     ),
     labelMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         letterSpacing = 0.2.sp
     ),
     labelSmall = TextStyle(
-        fontFamily = FontFamily.Monospace,
+        fontFamily = JetBrainsMonoFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         letterSpacing = 0.6.sp,

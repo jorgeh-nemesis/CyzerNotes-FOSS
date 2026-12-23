@@ -4,11 +4,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.sp
+import com.cyzer.cyzernotes.ui.theme.JetBrainsMonoFontFamily
 
 /** Small, dependency-free Markdown renderer used by the plain-note preview. */
 object MarkdownRenderer {
@@ -27,7 +27,7 @@ object MarkdownRenderer {
                     return@forEachIndexed
                 }
                 if (inCode) {
-                    withStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = codeColor)) {
+                    withStyle(SpanStyle(fontFamily = JetBrainsMonoFontFamily, color = codeColor)) {
                         append(line)
                     }
                     if (index < text.lines().lastIndex) append("\n")
@@ -94,7 +94,7 @@ object MarkdownRenderer {
                 raw.startsWith("~~") -> withStyle(SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)) {
                     append(raw.removeSurrounding("~~"))
                 }
-                raw.startsWith("`") -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = codeColor)) {
+                raw.startsWith("`") -> withStyle(SpanStyle(fontFamily = JetBrainsMonoFontFamily, color = codeColor)) {
                     append(raw.removeSurrounding("`"))
                 }
                 raw.startsWith("[") && raw.contains("](") -> {

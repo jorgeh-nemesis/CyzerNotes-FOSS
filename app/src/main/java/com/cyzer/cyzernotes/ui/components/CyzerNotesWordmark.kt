@@ -6,11 +6,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import com.cyzer.cyzernotes.ui.theme.CyzerColors
+import com.cyzer.cyzernotes.ui.theme.JetBrainsMonoFontFamily
 
 /**
  * Two-tone "CyzerNotes" wordmark — "Cyzer" in soft white and "Notes" in the
@@ -29,7 +29,7 @@ fun CyzerNotesWordmark(
         Text(
             text = "Cyzer",
             color = CyzerColors.TextPrimary,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = JetBrainsMonoFontFamily,
             fontWeight = FontWeight.Bold,
             fontSize = fontSize,
             letterSpacing = (-0.5).sp
@@ -37,7 +37,7 @@ fun CyzerNotesWordmark(
         Text(
             text = "Notes",
             color = CyzerColors.Accent,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = JetBrainsMonoFontFamily,
             fontWeight = FontWeight.Bold,
             fontSize = fontSize,
             letterSpacing = (-0.5).sp

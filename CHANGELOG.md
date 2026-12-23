@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Typography now follows Cyzer identity v3.0 with bundled fonts instead of system defaults:
+  Inter is the primary face (headings, body, buttons, labels) and JetBrains Mono is the
+  secondary face (wordmark, progress counters, metadata and Markdown code), in weights
+  400–700. Both are SIL OFL 1.1 and ship with their license texts.
+
 ### Fixed
 
 - Reminder sheet: the custom reminder button now uses black text on the green background and is labelled “Add custom” / “Adicionar personalizado”.

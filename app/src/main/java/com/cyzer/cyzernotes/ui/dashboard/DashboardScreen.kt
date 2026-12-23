@@ -66,7 +66,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,6 +76,7 @@ import com.cyzer.cyzernotes.data.model.CyzerNote
 import com.cyzer.cyzernotes.data.model.NoteType
 import com.cyzer.cyzernotes.data.model.SortMode
 import com.cyzer.cyzernotes.ui.components.CyzerNotesWordmark
+import com.cyzer.cyzernotes.ui.theme.JetBrainsMonoFontFamily
 import com.cyzer.cyzernotes.ui.components.FilterTag
 import com.cyzer.cyzernotes.ui.components.GlobeIcon
 import com.cyzer.cyzernotes.ui.components.PinIcon
@@ -909,7 +909,7 @@ private fun ProgressRow(done: Int, total: Int) {
         }
         Text(
             text = "$done/$total",
-            fontFamily = FontFamily.Monospace,
+            fontFamily = JetBrainsMonoFontFamily,
             fontWeight = FontWeight.Bold,
             fontSize = 10.sp,
             color = if (done == total) CyzerColors.Accent else CyzerColors.TextMuted
