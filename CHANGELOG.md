@@ -6,6 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Single-step undo/redo for the plain-note body: a toggle in the editor dock (and in the
+  Find & replace row) restores the text and selection from before the last change, then
+  becomes Redo to return to the state after it. Formatting tools, Find & replace, paste,
+  deleting a selection and IME word commits are each recorded as one change, and
+  consecutive single-character typing or backspace within a short idle window coalesce
+  into one burst. Cursor moves and Find field edits never overwrite the history.
+
 ### Changed
 
 - Typography now follows Cyzer identity v3.0 with bundled fonts instead of system defaults:

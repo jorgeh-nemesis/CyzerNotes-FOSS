@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -28,6 +29,8 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Redo
+import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -59,6 +62,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
@@ -122,11 +126,12 @@ fun NoteEditorScreen(
         }
     }
 
+    val plainState = remember { PlainEditorState("") }
+
     LaunchedEffect(noteId) {
+        plainState.resetHistory()
         if (noteId != null) viewModel.loadNote(noteId) else viewModel.startNew(folderId)
     }
-
-    val plainState = remember { PlainEditorState("") }
 
     val plainExportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/markdown")
@@ -140,8 +145,12 @@ fun NoteEditorScreen(
 
     LaunchedEffect(plainText, noteType) {
         if (noteType == NoteType.PLAIN && plainState.value.text != plainText) {
-            plainState.value = plainState.value.copy(text = plainText, selection = TextRange(plainText.length))
+            plainState.setExternalText(plainText)
         }
+    }
+
+    LaunchedEffect(noteType) {
+        plainState.resetHistory()
     }
 
     LaunchedEffect(showReminderSheet) {
@@ -496,6 +505,14 @@ private class PlainEditorState(initialText: String) {
     var previewOpen by mutableStateOf(false)
     var showMore by mutableStateOf(false)
 
+    var canUndo by mutableStateOf(false)
+        private set
+    var canRedo by mutableStateOf(false)
+        private set
+
+    private val history = PlainTextHistory()
+    private var composingBase: TextSnapshot? = null
+
     val matches: List<IntRange> by derivedStateOf {
         PlainTextTools.findMatches(value.text, findQuery, matchCase)
     }
@@ -503,9 +520,71 @@ private class PlainEditorState(initialText: String) {
     val activeMatchIndex: Int
         get() = if (matches.isEmpty()) -1 else matchIndex.coerceIn(0, matches.lastIndex)
 
+    private fun nowMs(): Long = SystemClock.uptimeMillis()
+
+    private fun syncHistoryFlags() {
+        canUndo = history.canUndo
+        canRedo = history.canRedo
+    }
+
+    private fun TextFieldValue.snapshot() = TextSnapshot(text, selection.start, selection.end)
+
+    fun onValueChange(raw: TextFieldValue, onTextChange: (String) -> Unit) {
+        val normalized = raw.copy(text = raw.text.replace("\r\n", "\n").replace('\r', '\n'))
+        val before = value
+        val auto = PlainTextTools.autoContinueList(before.text, normalized.text)
+        val resolved = if (auto != null) {
+            TextFieldValue(auto.text, TextRange(auto.selectionStart, auto.selectionEnd))
+        } else normalized
+
+        val composing = resolved.composition?.let { !it.collapsed } == true
+        if (composing) {
+            // Wait for the IME commit: the snapshot is the last committed text.
+            if (composingBase == null) composingBase = before.snapshot()
+            value = resolved
+            onTextChange(resolved.text)
+            return
+        }
+
+        val base = composingBase
+        composingBase = null
+        value = resolved
+        onTextChange(resolved.text)
+
+        val from = base ?: before.snapshot()
+        if (resolved.text != from.text) {
+            when {
+                base != null -> history.record(from, resolved.snapshot(), PlainEditKind.DISCRETE, nowMs())
+                else -> when (
+                    classifyPlainInput(
+                        oldText = before.text,
+                        oldSelectionStart = before.selection.start,
+                        oldSelectionEnd = before.selection.end,
+                        newText = normalized.text,
+                        autoContinuedList = auto != null,
+                    )
+                ) {
+                    PlainInputKind.TYPING ->
+                        history.record(from, resolved.snapshot(), PlainEditKind.TYPING, nowMs())
+                    PlainInputKind.LINE_BREAK ->
+                        history.record(from, resolved.snapshot(), PlainEditKind.TYPING, nowMs(), endsBurst = true)
+                    PlainInputKind.DISCRETE ->
+                        history.record(from, resolved.snapshot(), PlainEditKind.DISCRETE, nowMs())
+                }
+            }
+        }
+        syncHistoryFlags()
+    }
+
     fun apply(edit: TextEdit, onTextChange: (String) -> Unit) {
-        value = TextFieldValue(edit.text, TextRange(edit.selectionStart, edit.selectionEnd))
+        val base = composingBase
+        composingBase = null
+        val before = base ?: value.snapshot()
+        val next = TextFieldValue(edit.text, TextRange(edit.selectionStart, edit.selectionEnd))
+        history.record(before, next.snapshot(), PlainEditKind.DISCRETE, nowMs())
+        value = next
         onTextChange(edit.text)
+        syncHistoryFlags()
         focusRequester.requestFocus()
     }
 
@@ -520,9 +599,42 @@ private class PlainEditorState(initialText: String) {
     fun replaceAll(onTextChange: (String) -> Unit) {
         if (findQuery.isEmpty()) return
         val next = PlainTextTools.replaceAll(value.text, findQuery, replaceQuery, matchCase)
-        value = TextFieldValue(next, TextRange(next.length))
+        val base = composingBase
+        composingBase = null
+        val before = base ?: value.snapshot()
+        val nextValue = TextFieldValue(next, TextRange(next.length))
+        history.record(before, nextValue.snapshot(), PlainEditKind.DISCRETE, nowMs())
+        value = nextValue
         onTextChange(next)
         matchIndex = 0
+        syncHistoryFlags()
+    }
+
+    fun undo(onTextChange: (String) -> Unit) {
+        val target = history.undo(value.snapshot()) ?: return
+        composingBase = null
+        value = TextFieldValue(target.text, TextRange(target.selectionStart, target.selectionEnd))
+        onTextChange(target.text)
+        syncHistoryFlags()
+    }
+
+    fun redo(onTextChange: (String) -> Unit) {
+        val target = history.redo(value.snapshot()) ?: return
+        composingBase = null
+        value = TextFieldValue(target.text, TextRange(target.selectionStart, target.selectionEnd))
+        onTextChange(target.text)
+        syncHistoryFlags()
+    }
+
+    fun setExternalText(text: String) {
+        value = TextFieldValue(text, TextRange(text.length))
+        resetHistory()
+    }
+
+    fun resetHistory() {
+        history.clear()
+        composingBase = null
+        syncHistoryFlags()
     }
 }
 
@@ -537,13 +649,7 @@ private fun PlainNoteEditor(
     Column(modifier = Modifier.fillMaxWidth()) {
         BasicTextField(
             value = value,
-            onValueChange = { next ->
-                val normalized = next.copy(text = next.text.replace("\r\n", "\n").replace('\r', '\n'))
-                val auto = PlainTextTools.autoContinueList(value.text, normalized.text)
-                val resolved = if (auto != null) TextFieldValue(auto.text, TextRange(auto.selectionStart, auto.selectionEnd)) else normalized
-                state.value = resolved
-                onTextChange(resolved.text)
-            },
+            onValueChange = { next -> state.onValueChange(next, onTextChange) },
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(state.focusRequester),
@@ -620,6 +726,10 @@ private fun PlainEditorDock(
                 FindReplacePanel(
                     s = s,
                     state = state,
+                    canUndo = state.canUndo,
+                    canRedo = state.canRedo,
+                    onUndo = { state.undo(onTextChange) },
+                    onRedo = { state.redo(onTextChange) },
                     onTextChange = onTextChange,
                     onClose = {
                         state.findOpen = false
@@ -631,6 +741,10 @@ private fun PlainEditorDock(
                     s = s,
                     apply = { edit -> state.apply(edit, onTextChange) },
                     value = state.value,
+                    canUndo = state.canUndo,
+                    canRedo = state.canRedo,
+                    onUndo = { state.undo(onTextChange) },
+                    onRedo = { state.redo(onTextChange) },
                     onFindOpen = { state.findOpen = true },
                     onPreview = { state.previewOpen = true },
                     onExport = onExport,
@@ -647,6 +761,10 @@ private fun TextToolsBar(
     s: AppStrings,
     apply: (TextEdit) -> Unit,
     value: TextFieldValue,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
     onFindOpen: () -> Unit,
     onPreview: () -> Unit,
     onExport: () -> Unit,
@@ -688,6 +806,14 @@ private fun TextToolsBar(
                 .width(1.dp)
                 .height(20.dp)
                 .background(CyzerColors.Outline)
+        )
+        HistoryToggleButton(
+            canUndo = canUndo,
+            canRedo = canRedo,
+            undoLabel = s.toolUndo,
+            redoLabel = s.toolRedo,
+            onUndo = onUndo,
+            onRedo = onRedo,
         )
         ToolButton(Icons.Outlined.Search, s.toolFindReplace) { onFindOpen() }
         Box {
@@ -749,10 +875,45 @@ private fun ToolButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     }
 }
 
+/**
+ * One toggle button for the single-step history: shows Undo when there is a
+ * change to revert (or nothing at all) and Redo once an undo is available.
+ */
+@Composable
+private fun HistoryToggleButton(
+    canUndo: Boolean,
+    canRedo: Boolean,
+    undoLabel: String,
+    redoLabel: String,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    buttonSize: Dp = 42.dp,
+    iconSize: Dp = 20.dp,
+) {
+    val showingRedo = canRedo
+    val enabled = if (showingRedo) true else canUndo
+    IconButton(
+        onClick = { if (showingRedo) onRedo() else onUndo() },
+        enabled = enabled,
+        modifier = Modifier.size(buttonSize)
+    ) {
+        Icon(
+            imageVector = if (showingRedo) Icons.AutoMirrored.Outlined.Redo else Icons.AutoMirrored.Outlined.Undo,
+            contentDescription = if (showingRedo) redoLabel else undoLabel,
+            tint = if (enabled) AccentGreen else TextDescription.copy(alpha = 0.4f),
+            modifier = Modifier.size(iconSize)
+        )
+    }
+}
+
 @Composable
 private fun FindReplacePanel(
     s: AppStrings,
     state: PlainEditorState,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
     onTextChange: (String) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -790,7 +951,17 @@ private fun FindReplacePanel(
                     }
                 },
             )
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(2.dp))
+            HistoryToggleButton(
+                canUndo = canUndo,
+                canRedo = canRedo,
+                undoLabel = s.toolUndo,
+                redoLabel = s.toolRedo,
+                onUndo = onUndo,
+                onRedo = onRedo,
+                buttonSize = 38.dp,
+                iconSize = 19.dp,
+            )
             Box(
                 modifier = Modifier
                     .size(38.dp)
