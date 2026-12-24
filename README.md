@@ -6,6 +6,12 @@ Cyzer Notes stores plain notes, checklists and task lists in a local encrypted d
 
 Current version: **1.3.1** (versionCode 5) · Android 8.0+ (`minSdk 26`) · `targetSdk 37`.
 
+## Screenshots
+
+| Notes dashboard with folders, pinned notes and checklists, behind a PIN or fingerprint gate | Checklists and task lists with due dates, reminders and priorities |
+| --- | --- |
+| ![Cyzer Notes dashboard with folder filter, pinned notes, checklists and plain notes, next to the PIN and fingerprint unlock screen](assets/screenshots/cyzer-notes-dashboard-unlock.png) | ![Cyzer Notes checklist editor next to a task list with due dates, reminders and priority labels](assets/screenshots/cyzer-notes-checklist-tasks.png) |
+
 ## Key Security Properties
 
 * **No network access:** `android.permission.INTERNET` is never declared. The manifest uses only
