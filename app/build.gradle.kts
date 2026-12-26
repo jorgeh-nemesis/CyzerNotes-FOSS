@@ -78,6 +78,9 @@ dependencies {
     // Drag-and-drop reordering
     implementation(libs.reorderable)
 
+    // Backdrop blur for frosted chrome (top bars, snackbars, lock card)
+    implementation(libs.haze)
+
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
 

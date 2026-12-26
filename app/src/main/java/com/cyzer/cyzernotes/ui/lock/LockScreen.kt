@@ -37,8 +37,15 @@ import com.cyzer.cyzernotes.ui.components.GlobeIcon
 import com.cyzer.cyzernotes.ui.theme.CyzerColors
 import com.cyzer.cyzernotes.ui.theme.GlassAlertDialog
 import com.cyzer.cyzernotes.ui.theme.cyzerGlass
+import com.cyzer.cyzernotes.ui.theme.cyzerLockAmbientBackground
+import com.cyzer.cyzernotes.ui.theme.rememberGlassEnabled
 import com.cyzer.cyzernotes.ui.theme.NoirTypography
 import com.cyzer.cyzernotes.util.LocalStrings
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 
 @Composable
 fun LockScreen(
@@ -80,7 +87,34 @@ fun LockScreen(
         }
     }
 
+    val glassEnabled = rememberGlassEnabled()
+    val lockHazeState = rememberHazeState()
+    val cardShape = RoundedCornerShape(26.dp)
+    val cardModifier = if (glassEnabled) {
+        Modifier
+            .clip(cardShape)
+            .hazeEffect(
+                state = lockHazeState,
+                style = HazeStyle(
+                    backgroundColor = CyzerColors.GlassSheetFillBlurred,
+                    blurRadius = 32.dp,
+                    tint = HazeTint(CyzerColors.Background.copy(alpha = 0.35f))
+                )
+            )
+            .cyzerGlass(cardShape, Color.Transparent)
+    } else {
+        Modifier.cyzerGlass(cardShape, CyzerColors.GlassCardFill)
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
+            // Backdrop captured by Haze: obsidian canvas + soft signal blooms behind the card.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (glassEnabled) Modifier.hazeSource(lockHazeState) else Modifier)
+                    .cyzerLockAmbientBackground()
+            )
+
             GlobeIcon(
                 onClick = onToggleLanguage,
                 color = CyzerColors.TextSecondary,
@@ -104,7 +138,7 @@ fun LockScreen(
               Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .cyzerGlass(RoundedCornerShape(26.dp), CyzerColors.GlassCardFill)
+                    .then(cardModifier)
                     .padding(horizontal = 22.dp, vertical = 26.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
               ) {

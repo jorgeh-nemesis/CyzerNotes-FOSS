@@ -21,6 +21,11 @@ import com.cyzer.cyzernotes.data.db.GroupEntity
 import com.cyzer.cyzernotes.ui.theme.*
 import com.cyzer.cyzernotes.util.LocalStrings
 import com.cyzer.cyzernotes.viewmodel.GroupViewModel
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 
 @Composable
 fun GroupManagementScreen(onBack: () -> Unit, viewModel: GroupViewModel = viewModel()) {
@@ -32,19 +37,31 @@ fun GroupManagementScreen(onBack: () -> Unit, viewModel: GroupViewModel = viewMo
     var editingGroup by remember { mutableStateOf<GroupEntity?>(null) }
     var groupToDelete by remember { mutableStateOf<GroupEntity?>(null) }
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = Color.Transparent
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(16.dp)
-        ) {
+    val glassEnabled = rememberGlassEnabled()
+    val hazeState = rememberHazeState()
+
+    Scaffold(
+        containerColor = Color.Transparent,
+        topBar = {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (glassEnabled) {
+                            Modifier.hazeEffect(
+                                state = hazeState,
+                                style = HazeStyle(
+                                    backgroundColor = CyzerColors.GlassBarFill,
+                                    blurRadius = 24.dp,
+                                    tint = HazeTint(CyzerColors.Background.copy(alpha = 0.45f))
+                                )
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .statusBarsPadding()
+                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
@@ -53,9 +70,22 @@ fun GroupManagementScreen(onBack: () -> Unit, viewModel: GroupViewModel = viewMo
                 Spacer(modifier = Modifier.weight(1f))
                 Text(s.groupScreenTitle, style = NoirTypography.headlineSmall, color = CyzerColors.TextPrimary)
             }
-            Spacer(modifier = Modifier.height(16.dp))
-
-            LazyColumn(modifier = Modifier.weight(1f)) {
+        }
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (glassEnabled) Modifier.hazeSource(hazeState) else Modifier)
+        ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    top = padding.calculateTopPadding() + 8.dp,
+                    end = 16.dp,
+                    bottom = padding.calculateBottomPadding() + 16.dp
+                )
+            ) {
                 item {
                     OutlinedButton(
                         onClick = { showAddDialog = true },
@@ -73,7 +103,9 @@ fun GroupManagementScreen(onBack: () -> Unit, viewModel: GroupViewModel = viewMo
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp)
-                            .cyzerGlass(RoundedCornerShape(14.dp), CyzerColors.GlassCardFill)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(CyzerColors.SurfaceElevated)
+                            .border(1.dp, CyzerColors.Outline, RoundedCornerShape(14.dp))
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

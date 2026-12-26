@@ -84,9 +84,15 @@ import com.cyzer.cyzernotes.ui.theme.CyzerColors
 import com.cyzer.cyzernotes.ui.theme.GlassAlertDialog
 import com.cyzer.cyzernotes.ui.theme.GlassDropdownMenu
 import com.cyzer.cyzernotes.ui.theme.NoirTypography
+import com.cyzer.cyzernotes.ui.theme.rememberGlassEnabled
 import com.cyzer.cyzernotes.util.LocalStrings
 import com.cyzer.cyzernotes.util.stripMarkdown
 import com.cyzer.cyzernotes.viewmodel.DashboardViewModel
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyStaggeredGridState
@@ -159,8 +165,39 @@ fun DashboardScreen(
         if (reorderMode) reorderMode = false else viewModel.clearSelection()
     }
 
+    val glassEnabled = rememberGlassEnabled()
+    val hazeState = rememberHazeState()
+
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.navigationBarsPadding()
+            ) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    modifier = if (glassEnabled) {
+                        Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .hazeEffect(
+                                state = hazeState,
+                                style = HazeStyle(
+                                    backgroundColor = CyzerColors.GlassCardFill,
+                                    blurRadius = 22.dp,
+                                    tint = HazeTint(CyzerColors.Background.copy(alpha = 0.4f))
+                                )
+                            )
+                            .border(1.dp, CyzerColors.GlassLayerBorder, RoundedCornerShape(14.dp))
+                    } else {
+                        Modifier
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    containerColor = if (glassEnabled) Color.Transparent else CyzerColors.SurfaceHighlight,
+                    contentColor = CyzerColors.TextPrimary,
+                    actionColor = CyzerColors.Accent
+                )
+            }
+        },
         containerColor = Color.Transparent,
         floatingActionButton = {
             if (!selectionMode && !reorderMode) {
@@ -180,15 +217,30 @@ fun DashboardScreen(
                     Icon(Icons.Outlined.Add, contentDescription = null)
                 }
             }
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp)
-                .animateContentSize()
-        ) {
+        },
+        topBar = {
+            // Header, search and filter pills stay pinned and frost the cards scrolling
+            // underneath; the Scaffold inset keeps them clear of the bar at rest.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (glassEnabled) {
+                            Modifier.hazeEffect(
+                                state = hazeState,
+                                style = HazeStyle(
+                                    backgroundColor = CyzerColors.GlassBarFill,
+                                    blurRadius = 24.dp,
+                                    tint = HazeTint(CyzerColors.Background.copy(alpha = 0.45f))
+                                )
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .statusBarsPadding()
+                    .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+            ) {
             if (selectionMode) {
                 SelectionTopBar(
                     selectedCount = selectedIds.size,
@@ -423,21 +475,42 @@ fun DashboardScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
             }
-
+            }
+        }
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (glassEnabled) Modifier.hazeSource(hazeState) else Modifier)
+        ) {
             if (displayedNotes.isEmpty()) {
                 val filtered = searchQuery.isNotEmpty() || selectedGroupId != null || typeFilter != null
-                EmptyState(
-                    filtered = filtered,
-                    title = if (filtered) s.emptyNoMatches else s.emptyNoNotes,
-                    hint = if (filtered) s.emptyNoMatchesHint else s.emptyNoNotesHint
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = padding.calculateTopPadding())
+                        .padding(horizontal = 16.dp)
+                ) {
+                    EmptyState(
+                        filtered = filtered,
+                        title = if (filtered) s.emptyNoMatches else s.emptyNoNotes,
+                        hint = if (filtered) s.emptyNoMatchesHint else s.emptyNoNotesHint
+                    )
+                }
             } else {
                 LazyVerticalStaggeredGrid(
                     state = gridState,
                     columns = StaggeredGridCells.Fixed(2),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalItemSpacing = 12.dp,
-                    contentPadding = PaddingValues(top = 2.dp, bottom = 96.dp),
+                    // Cards scroll under the frosted header; the top inset keeps the
+                    // first row clear of it at rest.
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        top = padding.calculateTopPadding() + 2.dp,
+                        end = 16.dp,
+                        bottom = padding.calculateBottomPadding() + 96.dp
+                    ),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(displayedNotes, key = { it.id }) { note ->

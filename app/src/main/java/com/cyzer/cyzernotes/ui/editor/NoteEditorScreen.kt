@@ -81,6 +81,12 @@ import com.cyzer.cyzernotes.ui.theme.rememberGlassSheetFill
 import com.cyzer.cyzernotes.util.*
 import com.cyzer.cyzernotes.viewmodel.EditorViewModel
 import com.cyzer.cyzernotes.viewmodel.SaveState
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -103,6 +109,8 @@ fun NoteEditorScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val glassEnabled = rememberGlassEnabled()
+    val hazeState = rememberHazeState()
 
     val currentNoteId by viewModel.noteId.collectAsState()
     val title by viewModel.title.collectAsState()
@@ -184,20 +192,66 @@ fun NoteEditorScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.navigationBarsPadding()
+            ) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    modifier = if (glassEnabled) {
+                        Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .hazeEffect(
+                                state = hazeState,
+                                style = HazeStyle(
+                                    backgroundColor = CyzerColors.GlassCardFill,
+                                    blurRadius = 22.dp,
+                                    tint = HazeTint(CyzerColors.Background.copy(alpha = 0.4f))
+                                )
+                            )
+                            .border(1.dp, CyzerColors.GlassLayerBorder, RoundedCornerShape(14.dp))
+                    } else {
+                        Modifier
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    containerColor = if (glassEnabled) Color.Transparent else CyzerColors.SurfaceHighlight,
+                    contentColor = CyzerColors.TextPrimary,
+                    actionColor = CyzerColors.Accent
+                )
+            }
+        },
         containerColor = Color.Transparent,
         bottomBar = {
             if (noteType == NoteType.PLAIN) {
                 PlainEditorDock(
                     state = plainState,
                     s = s,
+                    hazeState = hazeState,
                     onTextChange = { viewModel.plainText.value = it },
                     onExport = { exportPlainNote() },
                 )
             }
         },
         topBar = {
-            Column(modifier = Modifier.statusBarsPadding()) {
+            Column(
+                modifier = Modifier
+                    .statusBarsPadding()
+                    .then(
+                        if (glassEnabled) {
+                            Modifier.hazeEffect(
+                                state = hazeState,
+                                style = HazeStyle(
+                                    backgroundColor = CyzerColors.GlassBarFill,
+                                    blurRadius = 24.dp,
+                                    tint = HazeTint(CyzerColors.Background.copy(alpha = 0.45f))
+                                )
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -248,12 +302,19 @@ fun NoteEditorScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .then(if (glassEnabled) Modifier.hazeSource(hazeState) else Modifier)
                 // The plain-note dock sits in the Scaffold bottomBar and already
                 // includes the IME inset, so adding imePadding here would double it.
                 .then(if (noteType == NoteType.PLAIN) Modifier else Modifier.imePadding())
-                .padding(16.dp)
+                // Scroll first, then inset: the editor content glides under the frosted
+                // top bar while the first line still starts clear of it at rest.
                 .verticalScroll(rememberScrollState())
+                .padding(
+                    start = 16.dp,
+                    top = padding.calculateTopPadding() + 16.dp,
+                    end = 16.dp,
+                    bottom = padding.calculateBottomPadding() + 16.dp
+                )
         ) {
             CyzerTextField(
                 value = title,
@@ -719,22 +780,34 @@ private fun PlainNoteEditor(
 private fun PlainEditorDock(
     state: PlainEditorState,
     s: AppStrings,
+    hazeState: HazeState,
     onTextChange: (String) -> Unit,
     onExport: () -> Unit,
 ) {
     val imeVisible = WindowInsets.isImeVisible
-    // The formatting toolbar is a flat solid bar; only the find & replace panel
-    // opts into the glass treatment (with the flat fallback on older devices).
-    val glassFindPanel = state.findOpen && rememberGlassEnabled()
+    val glassEnabled = rememberGlassEnabled()
+    // The find & replace panel keeps its rounded glass sheet shape; the normal
+    // formatting row is a full-width bar. Both frost the editor text scrolling
+    // underneath on Android 12+; older devices get the original flat surfaces.
+    val glassFindPanel = state.findOpen && glassEnabled
+    val barStyle = HazeStyle(
+        backgroundColor = CyzerColors.GlassBarFill,
+        blurRadius = 24.dp,
+        tint = HazeTint(CyzerColors.Background.copy(alpha = 0.45f))
+    )
     Surface(
-        modifier = if (glassFindPanel) {
-            Modifier
+        modifier = when {
+            glassFindPanel -> Modifier
                 .fillMaxWidth()
-                .cyzerGlass(CyzerSheetShape, CyzerColors.GlassCardFill)
-        } else {
-            Modifier.fillMaxWidth()
+                .clip(CyzerSheetShape)
+                .hazeEffect(state = hazeState, style = barStyle)
+                .cyzerGlass(CyzerSheetShape, Color.Transparent)
+            glassEnabled -> Modifier
+                .fillMaxWidth()
+                .hazeEffect(state = hazeState, style = barStyle)
+            else -> Modifier.fillMaxWidth()
         },
-        color = if (glassFindPanel) Color.Transparent else CyzerColors.Surface
+        color = if (glassEnabled) Color.Transparent else CyzerColors.Surface
     ) {
         Column(
             modifier = Modifier

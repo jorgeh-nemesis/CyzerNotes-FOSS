@@ -1,5 +1,6 @@
 package com.cyzer.cyzernotes.ui.trash
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,6 +26,11 @@ import com.cyzer.cyzernotes.data.model.formatTimestamp
 import com.cyzer.cyzernotes.ui.theme.*
 import com.cyzer.cyzernotes.util.LocalStrings
 import com.cyzer.cyzernotes.viewmodel.TrashViewModel
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 
 @Composable
 fun TrashScreen(onBack: () -> Unit, viewModel: TrashViewModel = viewModel()) {
@@ -32,19 +38,31 @@ fun TrashScreen(onBack: () -> Unit, viewModel: TrashViewModel = viewModel()) {
     val trashedNotes by viewModel.trashedNotes.collectAsState()
     var showEmptyConfirm by remember { mutableStateOf(false) }
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = Color.Transparent
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(16.dp)
-        ) {
+    val glassEnabled = rememberGlassEnabled()
+    val hazeState = rememberHazeState()
+
+    Scaffold(
+        containerColor = Color.Transparent,
+        topBar = {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (glassEnabled) {
+                            Modifier.hazeEffect(
+                                state = hazeState,
+                                style = HazeStyle(
+                                    backgroundColor = CyzerColors.GlassBarFill,
+                                    blurRadius = 24.dp,
+                                    tint = HazeTint(CyzerColors.Background.copy(alpha = 0.45f))
+                                )
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .statusBarsPadding()
+                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
@@ -53,26 +71,21 @@ fun TrashScreen(onBack: () -> Unit, viewModel: TrashViewModel = viewModel()) {
                 Spacer(modifier = Modifier.weight(1f))
                 Text(s.trashTitle, style = NoirTypography.headlineSmall, color = CyzerColors.TextPrimary)
             }
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            if (trashedNotes.isNotEmpty()) {
-                Button(
-                    onClick = { showEmptyConfirm = true },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CyzerColors.Danger.copy(alpha = 0.14f),
-                        contentColor = CyzerColors.Danger
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) {
-                    Text(s.trashEmptyButton, style = NoirTypography.labelMedium, fontWeight = FontWeight.Bold)
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-            
+        }
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (glassEnabled) Modifier.hazeSource(hazeState) else Modifier)
+        ) {
             if (trashedNotes.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = padding.calculateTopPadding())
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(s.trashEmpty, style = NoirTypography.headlineSmall, color = CyzerColors.TextPrimary, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
@@ -80,16 +93,38 @@ fun TrashScreen(onBack: () -> Unit, viewModel: TrashViewModel = viewModel()) {
                     }
                 }
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        top = padding.calculateTopPadding() + 8.dp,
+                        end = 16.dp,
+                        bottom = padding.calculateBottomPadding() + 16.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        Button(
+                            onClick = { showEmptyConfirm = true },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CyzerColors.Danger.copy(alpha = 0.14f),
+                                contentColor = CyzerColors.Danger
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                        ) {
+                            Text(s.trashEmptyButton, style = NoirTypography.labelMedium, fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                     items(trashedNotes, key = { it.id }) { note ->
                         val trashShape = RoundedCornerShape(16.dp)
                         Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .cyzerGlass(trashShape, CyzerColors.GlassCardFill),
+                            modifier = Modifier.fillMaxWidth(),
                             shape = trashShape,
-                            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                            colors = CardDefaults.cardColors(containerColor = CyzerColors.SurfaceElevated),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                            border = BorderStroke(1.dp, CyzerColors.Outline)
                         ) {
                             Row(
                                 modifier = Modifier.padding(14.dp),
