@@ -35,6 +35,8 @@ import com.cyzer.cyzernotes.data.security.BiometricAuth
 import com.cyzer.cyzernotes.ui.components.CyzerNotesWordmark
 import com.cyzer.cyzernotes.ui.components.GlobeIcon
 import com.cyzer.cyzernotes.ui.theme.CyzerColors
+import com.cyzer.cyzernotes.ui.theme.GlassAlertDialog
+import com.cyzer.cyzernotes.ui.theme.cyzerGlass
 import com.cyzer.cyzernotes.ui.theme.NoirTypography
 import com.cyzer.cyzernotes.util.LocalStrings
 
@@ -78,20 +80,7 @@ fun LockScreen(
         }
     }
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = CyzerColors.Background
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(CyzerColors.AccentSoft, Color.Transparent),
-                        radius = 900f
-                    )
-                )
-        ) {
+    Box(modifier = Modifier.fillMaxSize()) {
             GlobeIcon(
                 onClick = onToggleLanguage,
                 color = CyzerColors.TextSecondary,
@@ -108,10 +97,17 @@ fun LockScreen(
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .imePadding()
-                    .padding(horizontal = 32.dp),
+                    .padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
+              Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .cyzerGlass(RoundedCornerShape(26.dp), CyzerColors.GlassCardFill)
+                    .padding(horizontal = 22.dp, vertical = 26.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+              ) {
                 CyzerNotesWordmark(fontSize = 28.sp)
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
@@ -245,12 +241,12 @@ fun LockScreen(
                         textAlign = TextAlign.Center
                     )
                 }
+              }
             }
-        }
     }
 
     if (showForgotPinDialog) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showForgotPinDialog = false },
             title = {
                 Text(

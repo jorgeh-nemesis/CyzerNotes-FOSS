@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -33,6 +34,11 @@ import com.cyzer.cyzernotes.ui.trash.TrashScreen
 import com.cyzer.cyzernotes.ui.settings.SettingsScreen
 import com.cyzer.cyzernotes.ui.theme.CyzerNotesTheme
 import com.cyzer.cyzernotes.ui.theme.CyzerColors
+import com.cyzer.cyzernotes.ui.theme.GlassBackdropController
+import com.cyzer.cyzernotes.ui.theme.GlassWindowBlurRadius
+import com.cyzer.cyzernotes.ui.theme.LocalGlassBackdropController
+import com.cyzer.cyzernotes.ui.theme.cyzerAmbientBackground
+import com.cyzer.cyzernotes.ui.theme.rememberGlassEnabled
 import com.cyzer.cyzernotes.util.LanguageManager
 import com.cyzer.cyzernotes.util.LocalStrings
 import com.cyzer.cyzernotes.util.stringsForLanguage
@@ -60,17 +66,35 @@ class MainActivity : FragmentActivity() {
                 }
                 
                 val strings = remember(language) { stringsForLanguage(language) }
+                val glassBackdrop = remember { GlassBackdropController() }
+                val glassEnabled = rememberGlassEnabled()
+                // Blur our own content while a glass dialog/sheet/menu is open;
+                // those windows stay translucent so the blurred screen shows
+                // through. Older devices get flat surfaces and no blur.
+                val blurModifier = if (glassEnabled && glassBackdrop.activeCount > 0) {
+                    Modifier.blur(GlassWindowBlurRadius, GlassWindowBlurRadius)
+                } else {
+                    Modifier
+                }
 
                 fun toggleLanguage() {
                     langManager?.toggle()
                     language = langManager?.language ?: "en"
                 }
 
-                CompositionLocalProvider(LocalStrings provides strings) {
+                CompositionLocalProvider(
+                    LocalStrings provides strings,
+                    LocalGlassBackdropController provides glassBackdrop
+                ) {
                     val lockViewModel: LockViewModel = viewModel()
                     var isUnlocked by remember { mutableStateOf(!lockViewModel.isLockEnabled) }
 
-                    Box(modifier = Modifier.fillMaxSize().background(CyzerColors.Background)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(blurModifier)
+                            .cyzerAmbientBackground()
+                    ) {
                         if (!isUnlocked) {
                             LockScreen(
                                 viewModel = lockViewModel,

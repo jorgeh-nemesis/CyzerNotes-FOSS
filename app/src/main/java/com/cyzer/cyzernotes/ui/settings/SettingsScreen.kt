@@ -68,7 +68,7 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = viewModel(
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = CyzerColors.Background
+        color = Color.Transparent
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -268,8 +268,7 @@ private fun SettingsGroup(contentPadding: androidx.compose.ui.unit.Dp = 16.dp, c
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(CyzerColors.SurfaceElevated, RoundedCornerShape(18.dp))
-            .border(1.dp, CyzerColors.Outline, RoundedCornerShape(18.dp))
+            .cyzerGlass(RoundedCornerShape(18.dp), CyzerColors.GlassCardFill)
             .padding(contentPadding)
     ) {
         content()
@@ -323,7 +322,7 @@ fun PinDialog(
         onDispose { pin = ""; confirmPin = "" }
     }
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (step == 0) title else s.pinConfirmTitle, style = NoirTypography.headlineSmall, color = CyzerColors.TextPrimary) },
         text = {
@@ -414,7 +413,7 @@ fun PassphraseDialog(
         onDispose { pass = ""; confirmPass = "" }
     }
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(s.settingsBackupPassphraseTitle, style = NoirTypography.headlineSmall, color = CyzerColors.TextPrimary) },
         text = {

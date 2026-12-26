@@ -34,7 +34,7 @@ fun TrashScreen(onBack: () -> Unit, viewModel: TrashViewModel = viewModel()) {
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = BlackCanvas
+        color = Color.Transparent
     ) {
         Column(
             modifier = Modifier
@@ -82,11 +82,14 @@ fun TrashScreen(onBack: () -> Unit, viewModel: TrashViewModel = viewModel()) {
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(trashedNotes, key = { it.id }) { note ->
+                        val trashShape = RoundedCornerShape(16.dp)
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = CyzerColors.SurfaceElevated),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, CyzerColors.Outline)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .cyzerGlass(trashShape, CyzerColors.GlassCardFill),
+                            shape = trashShape,
+                            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Row(
                                 modifier = Modifier.padding(14.dp),
@@ -129,7 +132,7 @@ fun TrashScreen(onBack: () -> Unit, viewModel: TrashViewModel = viewModel()) {
     }
 
     if (showEmptyConfirm) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showEmptyConfirm = false },
             title = { Text(s.trashEmptyConfirmTitle, style = NoirTypography.headlineSmall, color = CyzerColors.TextPrimary) },
             text = { Text(s.trashEmptyConfirmText, style = NoirTypography.bodyMedium, color = CyzerColors.TextSecondary) },

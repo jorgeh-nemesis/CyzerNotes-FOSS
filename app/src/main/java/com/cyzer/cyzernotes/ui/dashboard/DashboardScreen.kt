@@ -81,6 +81,8 @@ import com.cyzer.cyzernotes.ui.components.FilterTag
 import com.cyzer.cyzernotes.ui.components.GlobeIcon
 import com.cyzer.cyzernotes.ui.components.PinIcon
 import com.cyzer.cyzernotes.ui.theme.CyzerColors
+import com.cyzer.cyzernotes.ui.theme.GlassAlertDialog
+import com.cyzer.cyzernotes.ui.theme.GlassDropdownMenu
 import com.cyzer.cyzernotes.ui.theme.NoirTypography
 import com.cyzer.cyzernotes.util.LocalStrings
 import com.cyzer.cyzernotes.util.stripMarkdown
@@ -159,7 +161,7 @@ fun DashboardScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = CyzerColors.Background,
+        containerColor = Color.Transparent,
         floatingActionButton = {
             if (!selectionMode && !reorderMode) {
                 FloatingActionButton(
@@ -330,10 +332,9 @@ fun DashboardScreen(
                             icon = Icons.Outlined.Folder,
                             onClick = { folderExpanded = true }
                         )
-                        DropdownMenu(
+                        GlassDropdownMenu(
                             expanded = folderExpanded,
                             onDismissRequest = { folderExpanded = false },
-                            modifier = Modifier.background(CyzerColors.SurfaceElevated)
                         ) {
                             DropdownMenuItem(
                                 text = { Text(s.dashAllFolders, style = NoirTypography.bodyMedium, color = CyzerColors.TextPrimary) },
@@ -375,10 +376,9 @@ fun DashboardScreen(
                             icon = Icons.Outlined.Sort,
                             onClick = { sortExpanded = true }
                         )
-                        DropdownMenu(
+                        GlassDropdownMenu(
                             expanded = sortExpanded,
                             onDismissRequest = { sortExpanded = false },
-                            modifier = Modifier.background(CyzerColors.SurfaceElevated)
                         ) {
                             listOf(
                                 s.dashSortUpdated to SortMode.UPDATED_DESC,
@@ -481,7 +481,7 @@ fun DashboardScreen(
     }
 
     if (showSelectionDeleteConfirm) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showSelectionDeleteConfirm = false },
             title = { Text(s.selectionDeleteTitle, color = CyzerColors.TextPrimary, style = NoirTypography.headlineSmall) },
             text = { Text(s.selectionDeleteText, color = CyzerColors.TextSecondary, style = NoirTypography.bodyMedium) },
@@ -514,7 +514,7 @@ fun DashboardScreen(
     }
 
     if (showSelectionFolderPicker) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showSelectionFolderPicker = false },
             title = { Text(s.selectionMoveTitle, color = CyzerColors.TextPrimary, style = NoirTypography.headlineSmall) },
             text = {
@@ -746,6 +746,7 @@ fun NoteCard(
         )
     }
 
+    val cardShape = RoundedCornerShape(16.dp)
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -763,7 +764,7 @@ fun NoteCard(
             }
             .then(clickModifier)
             .semantics { this.selected = selected },
-        shape = RoundedCornerShape(16.dp),
+        shape = cardShape,
         colors = CardDefaults.cardColors(
             containerColor = if (selected) CyzerColors.AccentSoft else CyzerColors.SurfaceElevated
         ),

@@ -73,6 +73,11 @@ import com.cyzer.cyzernotes.reminder.ReminderScheduler
 import com.cyzer.cyzernotes.ui.components.PinIcon
 import com.cyzer.cyzernotes.ui.components.CyzerTextField
 import com.cyzer.cyzernotes.ui.theme.*
+import com.cyzer.cyzernotes.ui.theme.GlassAlertDialog
+import com.cyzer.cyzernotes.ui.theme.GlassDropdownMenu
+import com.cyzer.cyzernotes.ui.theme.GlassWindowBackdrop
+import com.cyzer.cyzernotes.ui.theme.rememberGlassEnabled
+import com.cyzer.cyzernotes.ui.theme.rememberGlassSheetFill
 import com.cyzer.cyzernotes.util.*
 import com.cyzer.cyzernotes.viewmodel.EditorViewModel
 import com.cyzer.cyzernotes.viewmodel.SaveState
@@ -180,7 +185,7 @@ fun NoteEditorScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = BlackCanvas,
+        containerColor = Color.Transparent,
         bottomBar = {
             if (noteType == NoteType.PLAIN) {
                 PlainEditorDock(
@@ -422,7 +427,7 @@ fun NoteEditorScreen(
     }
 
     if (showDeleteConfirm) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text(s.deleteDialogTitle, color = CyzerColors.TextPrimary, style = NoirTypography.headlineSmall) },
             text = { Text(s.editorDeleteConfirmText, color = CyzerColors.TextSecondary, style = NoirTypography.bodyMedium) },
@@ -442,7 +447,7 @@ fun NoteEditorScreen(
     }
 
     if (showExactPrompt) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showExactPrompt = false },
             title = { Text(s.reminderExactTitle, color = CyzerColors.TextPrimary, style = NoirTypography.headlineSmall) },
             text = { Text(s.reminderExactMessage, color = CyzerColors.TextSecondary, style = NoirTypography.bodyMedium) },
@@ -469,11 +474,14 @@ fun NoteEditorScreen(
     if (showReminderSheet && taskIndex != null) {
         val task = taskItems.getOrNull(taskIndex)
         if (task != null) {
+            val reminderSheetFill = rememberGlassSheetFill()
             ModalBottomSheet(
                 onDismissRequest = { showReminderSheet = false },
-                containerColor = CyzerColors.SurfaceElevated,
+                shape = CyzerSheetShape,
+                containerColor = reminderSheetFill,
                 contentColor = TextPrimary,
             ) {
+                GlassWindowBackdrop()
                 ReminderSheetContent(
                     task = task,
                     s = s,
@@ -674,7 +682,7 @@ private fun PlainNoteEditor(
     }
 
     if (state.previewOpen) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { state.previewOpen = false },
             title = { Text(s.toolPreview, color = TextPrimary, style = NoirTypography.headlineSmall) },
             text = {
@@ -715,7 +723,19 @@ private fun PlainEditorDock(
     onExport: () -> Unit,
 ) {
     val imeVisible = WindowInsets.isImeVisible
-    Surface(color = CyzerColors.Surface) {
+    // The formatting toolbar is a flat solid bar; only the find & replace panel
+    // opts into the glass treatment (with the flat fallback on older devices).
+    val glassFindPanel = state.findOpen && rememberGlassEnabled()
+    Surface(
+        modifier = if (glassFindPanel) {
+            Modifier
+                .fillMaxWidth()
+                .cyzerGlass(CyzerSheetShape, CyzerColors.GlassCardFill)
+        } else {
+            Modifier.fillMaxWidth()
+        },
+        color = if (glassFindPanel) Color.Transparent else CyzerColors.Surface
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -818,10 +838,9 @@ private fun TextToolsBar(
         ToolButton(Icons.Outlined.Search, s.toolFindReplace) { onFindOpen() }
         Box {
             ToolButton(Icons.Outlined.MoreVert, s.toolMore) { onMoreChange(true) }
-            DropdownMenu(
+            GlassDropdownMenu(
                 expanded = showMore,
                 onDismissRequest = { onMoreChange(false) },
-                modifier = Modifier.background(CyzerColors.SurfaceElevated)
             ) {
                 DropdownMenuItem(
                     text = { Text(s.toolInsertDate, color = TextPrimary) },
@@ -1033,7 +1052,7 @@ private fun DockTextField(
 ) {
     var focused by remember { mutableStateOf(false) }
     val borderColor by animateColorAsState(
-        targetValue = if (focused) AccentGreen else CyzerColors.Outline,
+        targetValue = if (focused) AccentGreen else CyzerColors.GlassLayerBorder,
         animationSpec = tween(140),
         label = "dockFieldBorder"
     )
@@ -1058,7 +1077,7 @@ private fun DockTextField(
                     .fillMaxWidth()
                     .heightIn(min = 42.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(CyzerColors.SurfaceElevated)
+                    .background(CyzerColors.GlassLayerFill)
                     .border(1.dp, borderColor, RoundedCornerShape(10.dp))
                     .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -1126,7 +1145,7 @@ private fun MatchCaseToggle(
         label = "matchCaseContent"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (checked) AccentGreen.copy(alpha = 0.55f) else CyzerColors.Outline,
+        targetValue = if (checked) AccentGreen.copy(alpha = 0.55f) else CyzerColors.GlassLayerBorder,
         animationSpec = tween(140),
         label = "matchCaseBorder"
     )
@@ -1134,7 +1153,7 @@ private fun MatchCaseToggle(
         modifier = Modifier
             .heightIn(min = 36.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(if (checked) CyzerColors.AccentSoft else CyzerColors.SurfaceElevated)
+            .background(if (checked) CyzerColors.AccentSoft else CyzerColors.GlassLayerFill)
             .border(1.dp, borderColor, RoundedCornerShape(10.dp))
             .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
             .padding(horizontal = 9.dp),
@@ -1172,12 +1191,12 @@ private fun MatchNavigator(
         modifier = Modifier
             .height(36.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(CyzerColors.SurfaceElevated)
-            .border(1.dp, CyzerColors.Outline, RoundedCornerShape(10.dp)),
+            .background(CyzerColors.GlassLayerFill)
+            .border(1.dp, CyzerColors.GlassLayerBorder, RoundedCornerShape(10.dp)),
         verticalAlignment = Alignment.CenterVertically
     ) {
         NavigateButton(Icons.Outlined.KeyboardArrowUp, previousLabel, canNavigate, onPrevious)
-        Box(modifier = Modifier.width(1.dp).height(18.dp).background(CyzerColors.Outline))
+        Box(modifier = Modifier.width(1.dp).height(18.dp).background(CyzerColors.GlassLayerBorder))
         NavigateButton(Icons.Outlined.KeyboardArrowDown, nextLabel, canNavigate, onNext)
     }
 }
@@ -1211,7 +1230,7 @@ private fun ReplaceAllButton(
     onClick: () -> Unit,
 ) {
     val borderColor by animateColorAsState(
-        targetValue = if (enabled) AccentGreen.copy(alpha = 0.5f) else CyzerColors.Outline,
+        targetValue = if (enabled) AccentGreen.copy(alpha = 0.5f) else CyzerColors.GlassLayerBorder,
         animationSpec = tween(140),
         label = "replaceAllBorder"
     )
@@ -1221,7 +1240,7 @@ private fun ReplaceAllButton(
             .fillMaxWidth()
             .heightIn(min = 38.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(if (enabled) CyzerColors.AccentSoft else CyzerColors.SurfaceElevated)
+            .background(if (enabled) CyzerColors.AccentSoft else CyzerColors.GlassLayerFill)
             .border(1.dp, borderColor, RoundedCornerShape(10.dp))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -1274,8 +1293,8 @@ private fun ReminderChip(reminders: List<TaskReminder>, onClick: () -> Unit) {
         modifier = Modifier
             .heightIn(min = 40.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (has) AccentGreen.copy(alpha = 0.12f) else CyzerColors.SurfaceElevated)
-            .border(1.dp, if (has) AccentGreen.copy(alpha = 0.55f) else CyzerColors.Outline, RoundedCornerShape(12.dp))
+            .background(if (has) AccentGreen.copy(alpha = 0.12f) else CyzerColors.GlassLayerFill)
+            .border(1.dp, if (has) AccentGreen.copy(alpha = 0.55f) else CyzerColors.GlassLayerBorder, RoundedCornerShape(12.dp))
             .clickable(onClickLabel = s.reminderLabel) { onClick() }
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1354,7 +1373,7 @@ private fun ReminderSheetContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(CyzerColors.SurfaceElevated)
+                    .background(CyzerColors.GlassLayerFill)
                     .padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1595,8 +1614,8 @@ private fun DueDateChip(dueDate: String, onPick: () -> Unit) {
         modifier = Modifier
             .heightIn(min = 40.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(CyzerColors.SurfaceElevated)
-            .border(1.dp, CyzerColors.Outline, RoundedCornerShape(12.dp))
+            .background(CyzerColors.GlassLayerFill)
+            .border(1.dp, CyzerColors.GlassLayerBorder, RoundedCornerShape(12.dp))
             .clickable(onClickLabel = s.editorPickDate) { onPick() }
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1655,10 +1674,9 @@ fun PriorityPill(current: Priority, onSelect: (Priority) -> Unit) {
                 modifier = Modifier.size(16.dp)
             )
         }
-        DropdownMenu(
+        GlassDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(CyzerColors.SurfaceElevated)
         ) {
             order.forEach { priority ->
                 val itemFill = priorityFill(priority)

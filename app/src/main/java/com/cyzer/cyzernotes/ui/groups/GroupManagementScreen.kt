@@ -34,7 +34,7 @@ fun GroupManagementScreen(onBack: () -> Unit, viewModel: GroupViewModel = viewMo
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = BlackCanvas
+        color = Color.Transparent
     ) {
         Column(
             modifier = Modifier
@@ -73,9 +73,7 @@ fun GroupManagementScreen(onBack: () -> Unit, viewModel: GroupViewModel = viewMo
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(CyzerColors.SurfaceElevated)
-                            .border(1.dp, CyzerColors.Outline, RoundedCornerShape(14.dp))
+                            .cyzerGlass(RoundedCornerShape(14.dp), CyzerColors.GlassCardFill)
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -99,7 +97,7 @@ fun GroupManagementScreen(onBack: () -> Unit, viewModel: GroupViewModel = viewMo
     }
 
     if (groupToDelete != null) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { groupToDelete = null },
             title = { Text(s.deleteDialogTitle, color = CyzerColors.TextPrimary, style = NoirTypography.headlineSmall) },
             text = { Text(s.groupDeleteNotesHint, color = CyzerColors.TextSecondary, style = NoirTypography.bodyMedium) },
@@ -122,7 +120,7 @@ fun GroupManagementScreen(onBack: () -> Unit, viewModel: GroupViewModel = viewMo
     }
 
     if (showAddDialog) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showAddDialog = false },
             title = { Text(s.groupNewDialogTitle, style = NoirTypography.headlineSmall, color = CyzerColors.TextPrimary) },
             text = { 
@@ -160,7 +158,7 @@ fun GroupManagementScreen(onBack: () -> Unit, viewModel: GroupViewModel = viewMo
         )
     }
     editingGroup?.let { group ->
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { editingGroup = null },
             title = { Text(s.groupEditDialogTitle, style = NoirTypography.headlineSmall, color = CyzerColors.TextPrimary) },
             text = { 
