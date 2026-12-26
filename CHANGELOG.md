@@ -4,6 +4,25 @@ All notable changes to Cyzer Notes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-26
+
+### Added
+
+- Cyzer Signal visual refresh: brand green `#00CF6A` replaces the old palette, and settings, group
+  management, trash, the lock screen card, the editor's reminder sheet and the Find & replace
+  panel use the grain-free dark glass surface.
+- Dialogs, dropdowns and menus blur the content behind them on Android 12+ and draw over a frosted
+  glass panel with a sheen and crisp hairline border. Older devices keep flat, solid surfaces.
+- Secondary controls nested in glass, like the reminder sheet row and the Find & replace controls,
+  use layered translucent fills and borders.
+- Static ambient backdrop: an obsidian canvas with two faint Signal-green blooms behind every
+  screen.
+
+### Changed
+
+- Note cards on the dashboard and the plain-note editor toolbar stay flat for readability; only the
+  Find & replace panel uses glass.
+
 ## [1.3.1] - 2026-12-23
 
 ### Changed
